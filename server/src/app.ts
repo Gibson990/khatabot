@@ -8,7 +8,7 @@ import {
   AiError,
   draftReorder as defaultDraftReorder,
   extractBill as defaultExtractBill,
-  isDemoMode
+  isDemoMode as defaultIsDemoMode
 } from "./ai/index.js";
 import { loadHistory } from "./history.js";
 import { buildReorder, compareToHistory } from "./logic/index.js";
@@ -25,12 +25,22 @@ export interface AppDependencies {
   extractBill?: typeof defaultExtractBill;
   draftReorder?: typeof defaultDraftReorder;
   loadHistory?: typeof loadHistory;
+  isDemoMode?: typeof defaultIsDemoMode;
 }
 
 const DraftRequestSchema = z.object({
   reorder: z.array(ReorderItemSchema),
   supplier: z.string().trim().min(1).default("Sharma Wholesale")
 });
+
+function parsePositiveInt(raw: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(raw ?? "", 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function todayKey(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 function createUploadMiddleware() {
   return multer({
@@ -66,6 +76,15 @@ export function createApp(deps: AppDependencies = {}) {
   const extractBill = deps.extractBill ?? defaultExtractBill;
   const draftReorder = deps.draftReorder ?? defaultDraftReorder;
   const getHistory = deps.loadHistory ?? loadHistory;
+  const checkDemoMode = deps.isDemoMode ?? defaultIsDemoMode;
+
+  const rateLimitPerMin = parsePositiveInt(process.env.RATE_LIMIT_PER_MIN, 60);
+  const liveRateLimitPerMin = parsePositiveInt(
+    process.env.LIVE_RATE_LIMIT_PER_MIN,
+    6
+  );
+  const liveDailyCap = parsePositiveInt(process.env.LIVE_DAILY_CAP, 100);
+  const dailyCounter = { date: todayKey(), count: 0 };
 
   const app = express();
   const allowedOrigins = process.env.WEB_ORIGIN
@@ -86,9 +105,9 @@ export function createApp(deps: AppDependencies = {}) {
   );
   app.use(express.json({ limit: "1mb" }));
 
-  const limiter = rateLimit({
+  const generalLimiter = rateLimit({
     windowMs: 60 * 1000,
-    limit: 10,
+    limit: rateLimitPerMin,
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_req, res) => {
@@ -98,7 +117,45 @@ export function createApp(deps: AppDependencies = {}) {
       });
     }
   });
-  app.use("/api", limiter);
+  app.use("/api", generalLimiter);
+
+  const liveExtractLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: liveRateLimitPerMin,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => checkDemoMode(),
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: "Live reading is busy, try a sample bill",
+        code: "RATE_LIMITED"
+      });
+    }
+  });
+
+  const liveDailyCapGuard: express.RequestHandler = (_req, res, next) => {
+    if (checkDemoMode()) {
+      next();
+      return;
+    }
+
+    const today = todayKey();
+    if (dailyCounter.date !== today) {
+      dailyCounter.date = today;
+      dailyCounter.count = 0;
+    }
+
+    if (dailyCounter.count >= liveDailyCap) {
+      res.status(429).json({
+        error: "Live reading is busy today, try a sample bill",
+        code: "DAILY_CAP_REACHED"
+      });
+      return;
+    }
+
+    dailyCounter.count += 1;
+    next();
+  };
 
   const upload = createUploadMiddleware();
   const uploadFields = upload.fields([
@@ -107,33 +164,39 @@ export function createApp(deps: AppDependencies = {}) {
   ]);
 
   app.get("/api/health", (_req, res) => {
-    res.json({ ok: true, demoMode: isDemoMode() });
+    res.json({ ok: true, demoMode: checkDemoMode() });
   });
 
-  app.post("/api/extract", uploadFields, async (req, res, next) => {
-    try {
-      const file = pickUploadedFile(req);
-      if (!file) {
-        res.status(400).json({
-          error: "Please upload a bill image (JPEG, PNG, or WebP)",
-          code: "MISSING_FILE"
+  app.post(
+    "/api/extract",
+    liveExtractLimiter,
+    liveDailyCapGuard,
+    uploadFields,
+    async (req, res, next) => {
+      try {
+        const file = pickUploadedFile(req);
+        if (!file) {
+          res.status(400).json({
+            error: "Please upload a bill image (JPEG, PNG, or WebP)",
+            code: "MISSING_FILE"
+          });
+          return;
+        }
+
+        const sampleHint =
+          typeof req.body?.sample === "string"
+            ? req.body.sample
+            : file.originalname;
+
+        const bill = await extractBill(file.buffer, file.mimetype, {
+          filenameHint: sampleHint
         });
-        return;
+        res.json(bill);
+      } catch (err) {
+        next(err);
       }
-
-      const sampleHint =
-        typeof req.body?.sample === "string"
-          ? req.body.sample
-          : file.originalname;
-
-      const bill = await extractBill(file.buffer, file.mimetype, {
-        filenameHint: sampleHint
-      });
-      res.json(bill);
-    } catch (err) {
-      next(err);
     }
-  });
+  );
 
   app.post("/api/analyze", (req, res, next) => {
     try {

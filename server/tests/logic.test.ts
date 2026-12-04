@@ -140,6 +140,7 @@ describe("compareToHistory", () => {
     const history = loadHistory();
     const bill1 = loadBill("sample-bills/bill1.json");
     const bill2 = loadBill("sample-bills/bill2.json");
+    const bill3 = loadBill("sample-bills/bill3.json");
 
     const flags1 = compareToHistory(bill1, history);
     expect(flags1.some((f) => f.type === "price_hike" && f.item === "Mustard Oil")).toBe(true);
@@ -148,6 +149,10 @@ describe("compareToHistory", () => {
     const flags2 = compareToHistory(bill2, history);
     expect(flags2.some((f) => f.type === "low_stock" && f.item === "Sugar")).toBe(true);
     expect(flags2.some((f) => f.type === "missing_usual" && f.item.includes("Atta"))).toBe(true);
+
+    const flags3 = compareToHistory(bill3, history);
+    expect(flags3.some((f) => f.type === "price_hike")).toBe(false);
+    expect(flags3.some((f) => f.type === "missing_usual")).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@
     { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37 },
     { "name": "Basmati Rice", "qty": 30, "unit": "kg", "unit_price": 82 },
     { "name": "Sugar", "qty": 25, "unit": "kg", "unit_price": 42 },
-    { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 151 },
+    { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 144 },
     { "name": "Toor Dal", "qty": 20, "unit": "kg", "unit_price": 132 },
     { "name": "Tea Powder", "qty": 12, "unit": "pack", "unit_price": 210 },
     { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },

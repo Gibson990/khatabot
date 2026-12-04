@@ -14,6 +14,9 @@ describe("API routes", () => {
   afterEach(() => {
     delete process.env.DEMO_MODE;
     delete process.env.GEMINI_API_KEY;
+    delete process.env.RATE_LIMIT_PER_MIN;
+    delete process.env.LIVE_RATE_LIMIT_PER_MIN;
+    delete process.env.LIVE_DAILY_CAP;
   });
 
   it("GET /api/health returns ok: true", async () => {
@@ -125,15 +128,108 @@ describe("API routes", () => {
     expect(draftRes.body.message).toContain("Sugar");
   });
 
-  it("enforces rate limit of 10 requests per minute per IP", async () => {
+  it("enforces configurable RATE_LIMIT_PER_MIN for general/demo routes", async () => {
+    process.env.RATE_LIMIT_PER_MIN = "3";
     const app = createApp();
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 3; i += 1) {
       const okRes = await request(app).get("/api/health");
       expect(okRes.status).toBe(200);
     }
     const limitedRes = await request(app).get("/api/health");
     expect(limitedRes.status).toBe(429);
     expect(limitedRes.body.code).toBe("RATE_LIMITED");
+  });
+
+  it("enforces stricter live per-minute limit and global LIVE_DAILY_CAP without affecting demo mode", async () => {
+    process.env.RATE_LIMIT_PER_MIN = "50";
+    process.env.LIVE_RATE_LIMIT_PER_MIN = "2";
+    process.env.LIVE_DAILY_CAP = "5";
+
+    const liveApp = createApp({
+      isDemoMode: () => false,
+      extractBill: vi.fn().mockResolvedValue(sampleExtractedBill)
+    });
+
+    for (let i = 0; i < 2; i += 1) {
+      const okRes = await request(liveApp)
+        .post("/api/extract")
+        .attach("image", Buffer.from("fake-jpg"), {
+          filename: "bill.jpg",
+          contentType: "image/jpeg"
+        });
+      expect(okRes.status).toBe(200);
+    }
+    const liveRateLimited = await request(liveApp)
+      .post("/api/extract")
+      .attach("image", Buffer.from("fake-jpg"), {
+        filename: "bill.jpg",
+        contentType: "image/jpeg"
+      });
+    expect(liveRateLimited.status).toBe(429);
+    expect(liveRateLimited.body.code).toBe("RATE_LIMITED");
+
+    process.env.LIVE_RATE_LIMIT_PER_MIN = "50";
+    process.env.LIVE_DAILY_CAP = "2";
+    const capApp = createApp({
+      isDemoMode: () => false,
+      extractBill: vi.fn().mockResolvedValue(sampleExtractedBill)
+    });
+
+    for (let i = 0; i < 2; i += 1) {
+      const okRes = await request(capApp)
+        .post("/api/extract")
+        .attach("image", Buffer.from("fake-jpg"), {
+          filename: "bill.jpg",
+          contentType: "image/jpeg"
+        });
+      expect(okRes.status).toBe(200);
+    }
+    const capHit = await request(capApp)
+      .post("/api/extract")
+      .attach("image", Buffer.from("fake-jpg"), {
+        filename: "bill.jpg",
+        contentType: "image/jpeg"
+      });
+    expect(capHit.status).toBe(429);
+    expect(capHit.body).toEqual({
+      error: "Live reading is busy today, try a sample bill",
+      code: "DAILY_CAP_REACHED"
+    });
+
+    // Demo mode never counts against LIVE_DAILY_CAP
+    process.env.DEMO_MODE = "1";
+    process.env.LIVE_DAILY_CAP = "1";
+    const demoApp = createApp();
+    for (let i = 0; i < 3; i += 1) {
+      const res = await request(demoApp)
+        .post("/api/extract")
+        .attach("image", Buffer.from("demo-bill"), {
+          filename: "bill3.jpg",
+          contentType: "image/jpeg"
+        });
+      expect(res.status).toBe(200);
+    }
+  });
+
+  it("analyzing bill3 in demo mode returns no price_hike or missing_usual flags", async () => {
+    process.env.DEMO_MODE = "1";
+    const app = createApp();
+
+    const extractRes = await request(app)
+      .post("/api/extract")
+      .attach("image", Buffer.from("demo-bill3"), {
+        filename: "bill3.jpg",
+        contentType: "image/jpeg"
+      });
+    expect(extractRes.status).toBe(200);
+
+    const analyzeRes = await request(app)
+      .post("/api/analyze")
+      .send(extractRes.body);
+    expect(analyzeRes.status).toBe(200);
+    const flags = analyzeRes.body.flags as Array<{ type: string }>;
+    expect(flags.some((f) => f.type === "price_hike")).toBe(false);
+    expect(flags.some((f) => f.type === "missing_usual")).toBe(false);
   });
 
   it("runs end-to-end demo mode flow for bill1 with oil price hike, missing sugar, and draft", async () => {
