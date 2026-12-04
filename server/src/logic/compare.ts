@@ -7,6 +7,7 @@ export interface AggregatedItem {
   qty: number;
   unit: string;
   unit_price: number;
+  unreadable?: boolean;
 }
 
 const PRICE_HIKE_THRESHOLD = 1.05;
@@ -26,6 +27,7 @@ export function aggregateBillItems(items: Item[]): AggregatedItem[] {
       weightedTotal: number;
       fallbackPriceSum: number;
       lineCount: number;
+      unreadable: boolean;
     }
   >();
 
@@ -44,13 +46,15 @@ export function aggregateBillItems(items: Item[]): AggregatedItem[] {
         unit: normalizeUnit(item.unit),
         weightedTotal: safeQty * safePrice,
         fallbackPriceSum: safePrice,
-        lineCount: 1
+        lineCount: 1,
+        unreadable: Boolean(item.unreadable)
       });
     } else {
       existing.qty += safeQty;
       existing.weightedTotal += safeQty * safePrice;
       existing.fallbackPriceSum += safePrice;
       existing.lineCount += 1;
+      existing.unreadable = existing.unreadable || Boolean(item.unreadable);
     }
   }
 
@@ -62,7 +66,8 @@ export function aggregateBillItems(items: Item[]): AggregatedItem[] {
     unit_price:
       entry.qty > 0
         ? entry.weightedTotal / entry.qty
-        : entry.fallbackPriceSum / entry.lineCount
+        : entry.fallbackPriceSum / entry.lineCount,
+    ...(entry.unreadable ? { unreadable: true } : {})
   }));
 }
 
@@ -102,6 +107,7 @@ export function compareToHistory(bill: Bill, history: Bill[]): Flag[] {
   const flags: Flag[] = [];
 
   for (const current of currentItems) {
+    if (current.unreadable) continue;
     const past = historyByItem.get(current.key);
     if (!past || past.length === 0) continue;
 

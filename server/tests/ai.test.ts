@@ -196,4 +196,45 @@ describe("AI extraction and drafting", () => {
     delete process.env.GEMINI_API_KEY;
     expect(isDemoMode()).toBe(true);
   });
+
+  it("rejects non-bill photos without retrying and preserves unreadable item flags", async () => {
+    const nonBillClient: GenAiClient = {
+      generateContent: vi.fn().mockResolvedValue({
+        text: JSON.stringify({
+          is_bill: false,
+          supplier: "",
+          date: "2026-12-04",
+          items: []
+        })
+      })
+    };
+
+    await expect(
+      extractBill(fakeImage, "image/png", { client: nonBillClient })
+    ).rejects.toMatchObject({
+      code: "NOT_A_BILL",
+      statusCode: 422
+    });
+    expect(nonBillClient.generateContent).toHaveBeenCalledTimes(1);
+
+    const blurryClient: GenAiClient = {
+      generateContent: vi.fn().mockResolvedValue({
+        text: JSON.stringify({
+          is_bill: true,
+          supplier: "Sharma Wholesale",
+          date: "2026-12-04",
+          items: [
+            { name: "Atta", qty: 50, unit: "kg", unit_price: 37, unreadable: false },
+            { name: "Sugar", qty: 0, unit: "kg", unit_price: 0, unreadable: true }
+          ]
+        })
+      })
+    };
+
+    const bill = await extractBill(fakeImage, "image/png", {
+      client: blurryClient
+    });
+    expect(bill.items[1]?.unreadable).toBe(true);
+    expect(bill.items[1]?.qty).toBe(0);
+  });
 });

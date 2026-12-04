@@ -2,6 +2,7 @@ export type AiErrorCode =
   | "RATE_LIMITED"
   | "TIMEOUT"
   | "INVALID_OUTPUT"
+  | "NOT_A_BILL"
   | "AI_ERROR";
 
 /** Typed error surfaced by the AI extraction and drafting layer. */
@@ -58,6 +59,19 @@ export function classifyAiError(err: unknown): AiError {
       "TIMEOUT",
       "Live reading timed out, please retry or try the demo bill",
       504
+    );
+  }
+
+  if (
+    status === 503 ||
+    lower.includes("503") ||
+    lower.includes("unavailable") ||
+    lower.includes("high demand")
+  ) {
+    return new AiError(
+      "AI_ERROR",
+      "Live AI service is temporarily busy (503), please retry or try the demo bill",
+      503
     );
   }
 

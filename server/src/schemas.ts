@@ -5,7 +5,8 @@ export const ItemSchema: z.ZodType<Item> = z.object({
   name: z.string().min(1),
   qty: z.number().nonnegative(),
   unit: z.string().min(1),
-  unit_price: z.number().nonnegative()
+  unit_price: z.number().nonnegative(),
+  unreadable: z.boolean().optional()
 });
 
 export const BillSchema: z.ZodType<Bill> = z.object({
