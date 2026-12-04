@@ -8,6 +8,7 @@ import {
   draftReorderMessage,
   extractBillImage
 } from "./api";
+import { getModeBadge, resolveServerMode, type ServerMode } from "./modeBadge";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -89,9 +90,7 @@ export default function App() {
     initialGreeting()
   ]);
   const [busy, setBusy] = useState(false);
-  const [serverMode, setServerMode] = useState<"demo" | "live" | "offline">(
-    "demo"
-  );
+  const [serverMode, setServerMode] = useState<ServerMode>("demo");
   const [activeSupplier, setActiveSupplier] = useState("Sharma Wholesale");
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const lastRetryRef = useRef<(() => Promise<void>) | null>(null);
@@ -101,7 +100,7 @@ export default function App() {
   useEffect(() => {
     checkHealth()
       .then((res) => {
-        setServerMode(res.demoMode === false ? "live" : "demo");
+        setServerMode(resolveServerMode(res));
       })
       .catch(() => {
         setServerMode("offline");
@@ -384,6 +383,7 @@ export default function App() {
     setMessages([initialGreeting()]);
   }
 
+  const modeBadge = getModeBadge(serverMode);
   const modeSubtitle =
     serverMode === "offline"
       ? `${activeSupplier} • Server offline`
@@ -395,7 +395,12 @@ export default function App() {
     <div className="chat-shell">
       <header className="chat-header">
         <div className="header-title-wrap">
-          <h1 className="header-title">KhataBot</h1>
+          <div className="header-title-row">
+            <h1 className="header-title">KhataBot</h1>
+            <span className={modeBadge.className} data-testid="mode-badge">
+              {modeBadge.label}
+            </span>
+          </div>
           <span className="header-subtitle">{modeSubtitle}</span>
         </div>
         {messages.length > 1 && (

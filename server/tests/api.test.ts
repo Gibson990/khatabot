@@ -19,11 +19,19 @@ describe("API routes", () => {
     delete process.env.LIVE_DAILY_CAP;
   });
 
-  it("GET /api/health returns ok: true", async () => {
-    const app = createApp();
-    const res = await request(app).get("/api/health");
-    expect(res.status).toBe(200);
-    expect(res.body.ok).toBe(true);
+  it("GET /api/health returns ok: true and reports demoMode accurately", async () => {
+    process.env.DEMO_MODE = "1";
+    const demoApp = createApp();
+    const demoRes = await request(demoApp).get("/api/health");
+    expect(demoRes.status).toBe(200);
+    expect(demoRes.body).toEqual({ ok: true, demoMode: true });
+
+    process.env.DEMO_MODE = "0";
+    process.env.GEMINI_API_KEY = "dummy-test-key";
+    const liveApp = createApp();
+    const liveRes = await request(liveApp).get("/api/health");
+    expect(liveRes.status).toBe(200);
+    expect(liveRes.body).toEqual({ ok: true, demoMode: false });
   });
 
   it("POST /api/extract rejects oversized files (>5 MB)", async () => {
