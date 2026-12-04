@@ -98,6 +98,7 @@ describe("API routes", () => {
       .fn()
       .mockResolvedValue("Namaste Sharma Wholesale ji, 25 kg Sugar bhej dein.");
     const app = createApp({
+      isDemoMode: () => false,
       extractBill: extractMock,
       draftReorder: draftMock
     });
@@ -271,5 +272,54 @@ describe("API routes", () => {
     expect(typeof draftRes.body.message).toBe("string");
     expect(draftRes.body.message.trim().length).toBeGreaterThan(20);
     expect(draftRes.body.message).toContain("Sugar");
+  });
+
+  it("returns demoNotice when uploading own photo in demo mode, but omits it for sample buttons", async () => {
+    process.env.DEMO_MODE = "1";
+    const app = createApp();
+
+    const uploadRes = await request(app)
+      .post("/api/extract")
+      .attach("image", Buffer.from("user-photo"), {
+        filename: "kirana-bill.jpg",
+        contentType: "image/jpeg"
+      });
+    expect(uploadRes.status).toBe(200);
+    expect(uploadRes.body.demoNotice).toBe(
+      "Demo mode: showing a sample bill. Reading your own photo needs a Gemini key (live mode)."
+    );
+
+    const sampleRes = await request(app)
+      .post("/api/extract")
+      .field("sample", "bill1")
+      .attach("image", Buffer.from("sample"), {
+        filename: "bill1.png",
+        contentType: "image/png"
+      });
+    expect(sampleRes.status).toBe(200);
+    expect(sampleRes.body.demoNotice).toBeUndefined();
+  });
+
+  it("uses extracted supplier in /api/draft when present and falls back only if missing", async () => {
+    process.env.DEMO_MODE = "1";
+    const app = createApp();
+
+    const customRes = await request(app)
+      .post("/api/draft")
+      .send({
+        supplier: "Patel Wholesale",
+        reorder: [{ item: "Sugar", qty: 10, unit: "kg" }]
+      });
+    expect(customRes.status).toBe(200);
+    expect(customRes.body.message).toContain("Patel Wholesale");
+
+    const fallbackRes = await request(app)
+      .post("/api/draft")
+      .send({
+        supplier: "   ",
+        reorder: [{ item: "Sugar", qty: 10, unit: "kg" }]
+      });
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.body.message).toContain("Sharma Wholesale");
   });
 });

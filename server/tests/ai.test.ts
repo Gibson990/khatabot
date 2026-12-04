@@ -32,6 +32,32 @@ describe("AI extraction and drafting", () => {
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
+  it("extractBill preserves extracted supplier name and falls back only when missing", async () => {
+    const customSupplierBill = {
+      supplier: "Gupta Kirana Distributors",
+      date: "2026-12-04",
+      items: [{ name: "Sugar", qty: 10, unit: "kg", unit_price: 42 }]
+    };
+    const missingSupplierBill = {
+      supplier: "   ",
+      date: "2026-12-04",
+      items: [{ name: "Sugar", qty: 10, unit: "kg", unit_price: 42 }]
+    };
+
+    const client: GenAiClient = {
+      generateContent: vi
+        .fn()
+        .mockResolvedValueOnce({ text: JSON.stringify(customSupplierBill) })
+        .mockResolvedValueOnce({ text: JSON.stringify(missingSupplierBill) })
+    };
+
+    const first = await extractBill(fakeImage, "image/jpeg", { client });
+    expect(first.supplier).toBe("Gupta Kirana Distributors");
+
+    const second = await extractBill(fakeImage, "image/jpeg", { client });
+    expect(second.supplier).toBe("Sharma Wholesale");
+  });
+
   it("extractBill retries once on malformed output and throws AiError if still invalid", async () => {
     const generateContent = vi
       .fn()

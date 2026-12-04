@@ -75,6 +75,14 @@ function parseBillResponse(rawText: string | undefined): Bill {
       422
     );
   }
+  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+    const obj = parsed as Record<string, unknown>;
+    if (typeof obj.supplier !== "string" || !obj.supplier.trim()) {
+      obj.supplier = "Sharma Wholesale";
+    } else {
+      obj.supplier = obj.supplier.trim();
+    }
+  }
   const validated = BillSchema.safeParse(parsed);
   if (!validated.success) {
     throw new AiError(

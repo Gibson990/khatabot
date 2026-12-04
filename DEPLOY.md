@@ -10,7 +10,7 @@ KhataBot builds into a single Node 20 Express server that serves both the `/api/
 
 `render.yaml` is included at the repository root.
 
-1. Push your repository to GitHub (keep it private until you are ready to submit).
+1. Push your repository to GitHub.
 2. Sign in to Render and choose **New + -> Blueprint** (or **New Web Service**), then select your `khatabot` repository.
 3. Confirm Render selects the **Free** plan (`plan: free`):
    - **Build Command:** `npm install && npm run build`

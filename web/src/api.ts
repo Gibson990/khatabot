@@ -22,6 +22,11 @@ export interface AnalyzeResponse {
   reorder: ReorderItem[];
 }
 
+export interface ExtractResponse {
+  bill: Bill;
+  demoNotice?: string;
+}
+
 const TINY_PNG_BYTES = new Uint8Array([
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0,
   0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120,
@@ -78,7 +83,7 @@ export async function checkHealth(): Promise<HealthStatus> {
 export async function extractBillImage(
   file: File,
   sampleHint?: string
-): Promise<Bill> {
+): Promise<ExtractResponse> {
   const form = new FormData();
   form.append("image", file);
   if (sampleHint) {
@@ -88,7 +93,9 @@ export async function extractBillImage(
     method: "POST",
     body: form
   });
-  return parseJsonOrThrow<Bill>(res);
+  const data = await parseJsonOrThrow<Bill & { demoNotice?: string }>(res);
+  const { demoNotice, ...bill } = data;
+  return { bill, demoNotice };
 }
 
 export async function analyzeBill(bill: Bill): Promise<AnalyzeResponse> {

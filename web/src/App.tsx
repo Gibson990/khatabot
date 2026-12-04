@@ -92,6 +92,8 @@ export default function App() {
   const [serverMode, setServerMode] = useState<"demo" | "live" | "offline">(
     "demo"
   );
+  const [activeSupplier, setActiveSupplier] = useState("Sharma Wholesale");
+  const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const lastRetryRef = useRef<(() => Promise<void>) | null>(null);
   const objectUrlsRef = useRef<string[]>([]);
   const timelineEndRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +172,14 @@ export default function App() {
     ]);
 
     try {
-      const bill = await extractBillImage(file, sampleHint);
+      const { bill: rawBill, demoNotice: notice } = await extractBillImage(
+        file,
+        sampleHint
+      );
+      const resolvedSupplier = rawBill.supplier?.trim() || "Sharma Wholesale";
+      const bill: Bill = { ...rawBill, supplier: resolvedSupplier };
+      setActiveSupplier(resolvedSupplier);
+      setDemoNotice(notice ?? null);
       setServerMode((curr) => (curr === "offline" ? "demo" : curr));
       setMessages((prev) => [
         ...prev.filter((m) => m.kind !== "typing"),
@@ -211,6 +220,7 @@ export default function App() {
     const previewUrl = URL.createObjectURL(file);
     objectUrlsRef.current.push(previewUrl);
 
+    setDemoNotice(null);
     setMessages((prev) => [
       ...prev,
       {
@@ -233,6 +243,7 @@ export default function App() {
       2: "Sample bill 2 (Low sugar, missing staples)",
       3: "Sample bill 3 (Full restock)"
     };
+    setDemoNotice(null);
     const file = createSampleBillFile(sampleNum);
     setMessages((prev) => [
       ...prev,
@@ -288,11 +299,9 @@ export default function App() {
     ]);
 
     try {
-      const analysis = await analyzeBill(bill);
-      const draft = await draftReorderMessage(
-        analysis.reorder,
-        bill.supplier
-      );
+      const supplierName = bill.supplier?.trim() || "Sharma Wholesale";
+      const analysis = await analyzeBill({ ...bill, supplier: supplierName });
+      const draft = await draftReorderMessage(analysis.reorder, supplierName);
 
       setMessages((prev) => [
         ...prev.filter((m) => m.kind !== "typing"),
@@ -370,15 +379,17 @@ export default function App() {
     }
     objectUrlsRef.current = [];
     lastRetryRef.current = null;
+    setDemoNotice(null);
+    setActiveSupplier("Sharma Wholesale");
     setMessages([initialGreeting()]);
   }
 
   const modeSubtitle =
     serverMode === "offline"
-      ? "Sharma Wholesale • Server offline"
+      ? `${activeSupplier} • Server offline`
       : serverMode === "live"
-        ? "Sharma Wholesale • Live Gemini mode"
-        : "Sharma Wholesale • Demo mode";
+        ? `${activeSupplier} • Live Gemini mode`
+        : `${activeSupplier} • Demo mode`;
 
   return (
     <div className="chat-shell">
@@ -398,6 +409,12 @@ export default function App() {
           </button>
         )}
       </header>
+
+      {demoNotice && (
+        <div className="demo-notice-banner" role="status">
+          {demoNotice}
+        </div>
+      )}
 
       <main className="chat-timeline" aria-live="polite">
         {messages.map((msg) => {

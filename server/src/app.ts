@@ -35,9 +35,15 @@ export interface AppDependencies {
   isDemoMode?: typeof defaultIsDemoMode;
 }
 
+const DEMO_UPLOAD_NOTICE =
+  "Demo mode: showing a sample bill. Reading your own photo needs a Gemini key (live mode).";
+
 const DraftRequestSchema = z.object({
   reorder: z.array(ReorderItemSchema),
-  supplier: z.string().trim().min(1).default("Sharma Wholesale")
+  supplier: z.preprocess(
+    (val) => (typeof val === "string" && val.trim() ? val.trim() : undefined),
+    z.string().default("Sharma Wholesale")
+  )
 });
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
@@ -208,14 +214,20 @@ export function createApp(deps: AppDependencies = {}) {
           return;
         }
 
-        const sampleHint =
-          typeof req.body?.sample === "string"
-            ? req.body.sample
-            : file.originalname;
+        const sampleField =
+          typeof req.body?.sample === "string" ? req.body.sample.trim() : "";
+        const isSampleSelection =
+          /^bill\s*[123]$/i.test(sampleField) ||
+          /^bill[123]\.(png|jpe?g|webp)$/i.test(file.originalname);
+        const sampleHint = sampleField || file.originalname;
 
         const bill = await extractBill(file.buffer, file.mimetype, {
           filenameHint: sampleHint
         });
+        if (checkDemoMode() && !isSampleSelection) {
+          res.json({ ...bill, demoNotice: DEMO_UPLOAD_NOTICE });
+          return;
+        }
         res.json(bill);
       } catch (err) {
         next(err);

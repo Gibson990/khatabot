@@ -6,6 +6,10 @@ A kirana bill-to-reorder assistant that reads supplier bills, flags price hikes 
 
 Small kirana shops often reorder stock from memory and quick phone calls. Paper supplier bills pile up unchecked, gradual wholesale price hikes go unnoticed, and common staples are forgotten until shelves run dry.
 
+## Demo Video
+
+`VIDEO_URL` *(placeholder — link to be added)*
+
 ## How It Works
 
 ```text
@@ -19,9 +23,9 @@ Small kirana shops often reorder stock from memory and quick phone calls. Paper 
 
 ## Screenshots (360px mobile view, demo mode)
 
-| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-bill1-table.png" width="200" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="200" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="200" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="200" alt="Bill 3 all clear with zero flags" /> |
+| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") | 5. Demo Upload Notice |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01-bill1-table.png" width="180" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="180" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="180" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="180" alt="Bill 3 all clear with zero flags" /> | <img src="docs/screenshots/05-demo-notice.png" width="180" alt="Demo mode banner when uploading own photo" /> |
 
 ## Demo & Live Mode Setup
 
@@ -110,7 +114,7 @@ khatabot/
 ### Limits
 - **Drafts only:** KhataBot prepares a reorder message for review and approval; it does not send WhatsApp messages, SMS, or place real orders.
 - **Free-tier quota & caps:** Live extraction enforces per-IP rate limits (`LIVE_RATE_LIMIT_PER_MIN`, default `6/min`) and a global daily cap (`LIVE_DAILY_CAP`, default `100/day`).
-- **Image clarity:** Reads clear, well-lit printed or neat handwritten bills best; blurry or cropped photos may require manual edits in the item table.
+- **Image clarity:** Reads clear printed bills best; blurry, dark, or cropped photos may require manual edits in the item table.
 
 ### Next Steps
 - Real WhatsApp Business API integration with explicit shopkeeper send confirmation
