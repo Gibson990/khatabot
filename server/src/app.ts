@@ -1,9 +1,222 @@
-import express from "express";
+import cors from "cors";
+import express, { type ErrorRequestHandler } from "express";
+import rateLimit from "express-rate-limit";
+import helmet from "helmet";
+import multer from "multer";
+import { z } from "zod";
+import {
+  AiError,
+  draftReorder as defaultDraftReorder,
+  extractBill as defaultExtractBill,
+  isDemoMode
+} from "./ai/index.js";
+import { loadHistory } from "./history.js";
+import { buildReorder, compareToHistory } from "./logic/index.js";
+import { BillSchema, ReorderItemSchema } from "./schemas.js";
 
-export const app = express();
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp"
+]);
 
-app.use(express.json());
+export interface AppDependencies {
+  extractBill?: typeof defaultExtractBill;
+  draftReorder?: typeof defaultDraftReorder;
+  loadHistory?: typeof loadHistory;
+}
 
-app.get("/api/health", (_req, res) => {
-  res.json({ ok: true });
+const DraftRequestSchema = z.object({
+  reorder: z.array(ReorderItemSchema),
+  supplier: z.string().trim().min(1).default("Sharma Wholesale")
 });
+
+function createUploadMiddleware() {
+  return multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_FILE_BYTES,
+      files: 1
+    },
+    fileFilter: (_req, file, cb) => {
+      if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+        cb(
+          new AiError(
+            "INVALID_OUTPUT",
+            "Only JPEG, PNG, and WebP images are allowed",
+            400
+          ) as unknown as Error
+        );
+        return;
+      }
+      cb(null, true);
+    }
+  });
+}
+
+function pickUploadedFile(req: express.Request): Express.Multer.File | undefined {
+  if (req.file) return req.file;
+  const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+  return files?.image?.[0] ?? files?.file?.[0];
+}
+
+/** Creates a configured Express application with security middleware and API routes. */
+export function createApp(deps: AppDependencies = {}) {
+  const extractBill = deps.extractBill ?? defaultExtractBill;
+  const draftReorder = deps.draftReorder ?? defaultDraftReorder;
+  const getHistory = deps.loadHistory ?? loadHistory;
+
+  const app = express();
+  const allowedOrigins = process.env.WEB_ORIGIN
+    ? process.env.WEB_ORIGIN.split(",").map((o) => o.trim())
+    : ["http://localhost:5173", "http://127.0.0.1:5173"];
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new AiError("AI_ERROR", "Origin not allowed by CORS", 403));
+      }
+    })
+  );
+  app.use(express.json({ limit: "1mb" }));
+
+  const limiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: "Too many requests, please wait a minute and try again",
+        code: "RATE_LIMITED"
+      });
+    }
+  });
+  app.use("/api", limiter);
+
+  const upload = createUploadMiddleware();
+  const uploadFields = upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "file", maxCount: 1 }
+  ]);
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true, demoMode: isDemoMode() });
+  });
+
+  app.post("/api/extract", uploadFields, async (req, res, next) => {
+    try {
+      const file = pickUploadedFile(req);
+      if (!file) {
+        res.status(400).json({
+          error: "Please upload a bill image (JPEG, PNG, or WebP)",
+          code: "MISSING_FILE"
+        });
+        return;
+      }
+
+      const sampleHint =
+        typeof req.body?.sample === "string"
+          ? req.body.sample
+          : file.originalname;
+
+      const bill = await extractBill(file.buffer, file.mimetype, {
+        filenameHint: sampleHint
+      });
+      res.json(bill);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/analyze", (req, res, next) => {
+    try {
+      const parsed = BillSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "Invalid bill payload",
+          code: "INVALID_BILL"
+        });
+        return;
+      }
+
+      const history = getHistory();
+      const flags = compareToHistory(parsed.data, history);
+      const reorder = buildReorder(parsed.data, history, flags);
+      res.json({ flags, reorder });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.post("/api/draft", async (req, res, next) => {
+    try {
+      const parsed = DraftRequestSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: "Invalid draft request payload",
+          code: "INVALID_DRAFT_REQUEST"
+        });
+        return;
+      }
+
+      const message = await draftReorder(
+        parsed.data.reorder,
+        parsed.data.supplier
+      );
+      res.json({ message });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.use("/api", (_req, res) => {
+    res.status(404).json({
+      error: "API route not found",
+      code: "NOT_FOUND"
+    });
+  });
+
+  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+    if (err instanceof multer.MulterError) {
+      if (err.code === "LIMIT_FILE_SIZE") {
+        res.status(413).json({
+          error: "Image must be 5 MB or smaller",
+          code: "FILE_TOO_LARGE"
+        });
+        return;
+      }
+      res.status(400).json({
+        error: "Invalid file upload",
+        code: "INVALID_UPLOAD"
+      });
+      return;
+    }
+
+    if (err instanceof AiError) {
+      const code =
+        err.statusCode === 400 ? "INVALID_FILE_TYPE" : err.code;
+      res.status(err.statusCode).json({
+        error: err.message,
+        code
+      });
+      return;
+    }
+
+    res.status(500).json({
+      error: "Unexpected server error",
+      code: "INTERNAL_ERROR"
+    });
+  };
+
+  app.use(errorHandler);
+  return app;
+}
+
+export const app = createApp();
