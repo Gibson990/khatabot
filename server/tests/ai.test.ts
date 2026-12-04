@@ -1,0 +1,159 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  AiError,
+  draftReorder,
+  extractBill,
+  type GenAiClient
+} from "../src/ai/index.js";
+
+const fakeImage = Buffer.from("fake-image-bytes");
+
+describe("AI extraction and drafting", () => {
+  afterEach(() => {
+    delete process.env.DEMO_MODE;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
+  });
+
+  it("extractBill parses valid JSON output from mocked Gemini client", async () => {
+    const validBill = {
+      supplier: "Sharma Wholesale",
+      date: "2026-12-04",
+      items: [{ name: "Aata", qty: 20, unit: "kg", unit_price: 37 }]
+    };
+    const generateContent = vi.fn().mockResolvedValue({
+      text: JSON.stringify(validBill)
+    });
+    const client: GenAiClient = { generateContent };
+
+    const result = await extractBill(fakeImage, "image/jpeg", { client });
+    expect(result).toEqual(validBill);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
+  it("extractBill retries once on malformed output and throws AiError if still invalid", async () => {
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce({ text: "{not-json" })
+      .mockResolvedValueOnce({ text: JSON.stringify({ wrong: "shape" }) });
+    const client: GenAiClient = { generateContent };
+
+    await expect(
+      extractBill(fakeImage, "image/jpeg", { client })
+    ).rejects.toMatchObject({
+      name: "AiError",
+      code: "INVALID_OUTPUT",
+      statusCode: 422
+    });
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("extractBill retries once and succeeds when second response is valid", async () => {
+    const validBill = {
+      supplier: "Sharma Wholesale",
+      date: "2026-12-04",
+      items: [{ name: "Sugar", qty: 25, unit: "kg", unit_price: 42 }]
+    };
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce({ text: "bad json" })
+      .mockResolvedValueOnce({ text: JSON.stringify(validBill) });
+
+    const result = await extractBill(fakeImage, "image/png", {
+      client: { generateContent }
+    });
+    expect(result).toEqual(validBill);
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it("extractBill throws TIMEOUT AiError when Gemini call exceeds timeoutMs", async () => {
+    const client: GenAiClient = {
+      generateContent: () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ text: "{}" }), 200);
+        })
+    };
+
+    await expect(
+      extractBill(fakeImage, "image/jpeg", { client, timeoutMs: 20 })
+    ).rejects.toMatchObject({
+      name: "AiError",
+      code: "TIMEOUT",
+      statusCode: 504
+    });
+  });
+
+  it("extractBill maps 429 errors to friendly RATE_LIMITED AiError", async () => {
+    const err429 = Object.assign(new Error("429 RESOURCE_EXHAUSTED"), {
+      status: 429
+    });
+    const client: GenAiClient = {
+      generateContent: vi.fn().mockRejectedValue(err429)
+    };
+
+    await expect(
+      extractBill(fakeImage, "image/jpeg", { client })
+    ).rejects.toEqual(
+      new AiError(
+        "RATE_LIMITED",
+        "Live reading is busy, try the demo bill",
+        429
+      )
+    );
+  });
+
+  it("demo mode returns matching sample bills and deterministic Hinglish draft", async () => {
+    process.env.DEMO_MODE = "1";
+
+    const bill1 = await extractBill(fakeImage, "image/jpeg");
+    expect(bill1.items.some((i) => i.name === "Mustard Oil" && i.unit_price === 163)).toBe(true);
+
+    const bill2 = await extractBill(fakeImage, "image/jpeg", {
+      filenameHint: "sample-bill2.jpg"
+    });
+    expect(bill2.items.some((i) => i.name === "Sugar" && i.qty === 3)).toBe(true);
+
+    const bill3 = await extractBill(fakeImage, "image/jpeg", {
+      filenameHint: "bill3.png"
+    });
+    expect(bill3.items.some((i) => i.name === "Sugar" && i.qty === 25)).toBe(true);
+
+    const draft = await draftReorder(
+      [{ item: "Sugar", qty: 25, unit: "kg" }],
+      "Sharma Wholesale"
+    );
+    expect(draft).toContain("Sharma Wholesale");
+    expect(draft).toContain("Sugar: 25 kg");
+    expect(draft).not.toContain("₹");
+  });
+
+  it("draftReorder uses mocked Gemini client in live mode and handles 429", async () => {
+    const client: GenAiClient = {
+      generateContent: vi.fn().mockResolvedValue({
+        text: "Namaste Sharma Wholesale ji, please 25 kg Sugar aur 15 kg Toor Dal bhej dein."
+      })
+    };
+
+    const draft = await draftReorder(
+      [
+        { item: "Sugar", qty: 25, unit: "kg" },
+        { item: "Toor Dal", qty: 15, unit: "kg" }
+      ],
+      "Sharma Wholesale",
+      { client }
+    );
+    expect(draft).toContain("Sugar");
+
+    const busyClient: GenAiClient = {
+      generateContent: vi.fn().mockRejectedValue({ status: 429, message: "Too many requests" })
+    };
+    await expect(
+      draftReorder([{ item: "Sugar", qty: 25, unit: "kg" }], "Sharma Wholesale", {
+        client: busyClient
+      })
+    ).rejects.toMatchObject({
+      code: "RATE_LIMITED",
+      message: "Live reading is busy, try the demo bill"
+    });
+  });
+});
