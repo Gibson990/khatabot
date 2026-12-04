@@ -18,3 +18,9 @@ export interface Flag {
   item: string;
   detail: string;
 }
+
+export interface ReorderItem {
+  item: string;
+  qty: number;
+  unit: string;
+}
