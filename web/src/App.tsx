@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import type { Bill, Flag, FlagType, ReorderItem } from "../../server/src/types";
+import type {
+  AlternativeLookup,
+  Bill,
+  CatalogAlternative,
+  Flag,
+  FlagType,
+  ReorderItem,
+  UnmatchedItemHint
+} from "../../server/src/types";
 import {
   ApiClientError,
   analyzeBill,
@@ -8,6 +16,10 @@ import {
   draftReorderMessage,
   extractBillImage
 } from "./api";
+import {
+  buildDraftWithAlternatives,
+  type SelectedAlternative
+} from "./draftUpdate";
 import { getModeBadge, resolveServerMode, type ServerMode } from "./modeBadge";
 
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -36,14 +48,20 @@ type ChatMessage =
       id: string;
       sender: "bot";
       kind: "flags";
+      bill: Bill;
       flags: Flag[];
       reorder: ReorderItem[];
+      alternatives: AlternativeLookup[];
+      unmatched: UnmatchedItemHint[];
+      selectedByItem: Record<string, SelectedAlternative>;
       time: string;
     }
   | {
       id: string;
       sender: "bot";
       kind: "draft";
+      baseDraftText: string;
+      baseReorder: ReorderItem[];
       draftText: string;
       editing: boolean;
       approved: boolean;
@@ -270,7 +288,7 @@ export default function App() {
       prev.map((m) => {
         if (m.id !== msgId || m.kind !== "bill_table") return m;
         const nextItems = m.bill.items.map((item, idx) =>
-          idx === index ? { ...item, [field]: num } : item
+          idx === index ? { ...item, [field]: num, unreadable: false } : item
         );
         return { ...m, bill: { ...m.bill, items: nextItems } };
       })
@@ -308,14 +326,20 @@ export default function App() {
           id: makeId(),
           sender: "bot",
           kind: "flags",
+          bill: { ...bill, supplier: supplierName },
           flags: analysis.flags,
           reorder: analysis.reorder,
+          alternatives: analysis.alternatives ?? [],
+          unmatched: analysis.unmatched ?? [],
+          selectedByItem: {},
           time: nowTime()
         },
         {
           id: makeId(),
           sender: "bot",
           kind: "draft",
+          baseDraftText: draft,
+          baseReorder: analysis.reorder,
           draftText: draft,
           editing: false,
           approved: false,
@@ -334,6 +358,50 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function selectAlternativeForFlag(
+    flagsMsgId: string,
+    billedItem: string,
+    bill: Bill,
+    alternative: CatalogAlternative
+  ) {
+    const billItem = bill.items.find(
+      (i) => i.name.trim().toLowerCase() === billedItem.trim().toLowerCase()
+    );
+    const qty = billItem && billItem.qty > 0 ? billItem.qty : 1;
+    const unit = billItem?.unit || alternative.unit;
+
+    setMessages((prev) => {
+      let nextSelections: SelectedAlternative[] = [];
+      const updatedFlags = prev.map((m) => {
+        if (m.id !== flagsMsgId || m.kind !== "flags") return m;
+        const nextMap: Record<string, SelectedAlternative> = {
+          ...m.selectedByItem,
+          [billedItem]: { billedItem, qty, unit, alternative }
+        };
+        nextSelections = Object.values(nextMap);
+        return { ...m, selectedByItem: nextMap };
+      });
+
+      const lastDraftIdx = [...updatedFlags]
+        .reverse()
+        .findIndex((m) => m.kind === "draft");
+      if (lastDraftIdx === -1) return updatedFlags;
+
+      const targetIndex = updatedFlags.length - 1 - lastDraftIdx;
+      return updatedFlags.map((m, idx) => {
+        if (idx !== targetIndex || m.kind !== "draft" || m.approved) return m;
+        return {
+          ...m,
+          draftText: buildDraftWithAlternatives(
+            m.baseDraftText,
+            m.baseReorder,
+            nextSelections
+          )
+        };
+      });
+    });
   }
 
   function toggleEditDraft(msgId: string) {
@@ -496,10 +564,15 @@ export default function App() {
                               <div
                                 style={{
                                   fontSize: "0.72rem",
-                                  color: "var(--wa-muted)"
+                                  color: item.unreadable
+                                    ? "var(--wa-warn-text)"
+                                    : "var(--wa-muted)",
+                                  fontWeight: item.unreadable ? 700 : 400
                                 }}
                               >
-                                {item.unit}
+                                {item.unreadable
+                                  ? `${item.unit} • could not read`
+                                  : item.unit}
                               </div>
                             </td>
                             <td>
@@ -564,6 +637,7 @@ export default function App() {
           }
 
           if (msg.kind === "flags") {
+            const repeatedHints = msg.unmatched.filter((u) => u.repeated);
             return (
               <div key={msg.id} className="bubble-row bot">
                 <div className="bubble bot" style={{ width: "100%" }}>
@@ -577,17 +651,150 @@ export default function App() {
                         </div>
                       </div>
                     ) : (
-                      msg.flags.map((flag, idx) => (
-                        <div
-                          key={`${flag.type}-${flag.item}-${idx}`}
-                          className={`flag-card ${flag.type}`}
-                        >
-                          <div className="flag-tag">{flagLabel(flag.type)}</div>
-                          <div className="flag-title">{flag.item}</div>
-                          <div className="flag-detail">{flag.detail}</div>
-                        </div>
-                      ))
+                      msg.flags.map((flag, idx) => {
+                        const altLookup =
+                          flag.type === "price_hike"
+                            ? msg.alternatives.find(
+                                (a) =>
+                                  a.item.trim().toLowerCase() ===
+                                  flag.item.trim().toLowerCase()
+                              )
+                            : undefined;
+                        const selected = msg.selectedByItem[flag.item];
+
+                        return (
+                          <div
+                            key={`${flag.type}-${flag.item}-${idx}`}
+                            className={`flag-card ${flag.type}`}
+                          >
+                            <div className="flag-tag">{flagLabel(flag.type)}</div>
+                            <div className="flag-title">{flag.item}</div>
+                            <div className="flag-detail">{flag.detail}</div>
+
+                            {flag.type === "price_hike" && altLookup && (
+                              <div className="alt-section">
+                                <div className="alt-header-row">
+                                  <span className="alt-heading">
+                                    Cheaper options
+                                  </span>
+                                  <span
+                                    className="test-catalog-tag"
+                                    title="Test catalog, synthetic data"
+                                  >
+                                    Test catalog
+                                  </span>
+                                </div>
+
+                                {!altLookup.matched ? (
+                                  <div className="alt-miss-note">
+                                    <div>
+                                      {altLookup.notice ??
+                                        "No match found, you can search it yourself or add the supplier"}
+                                    </div>
+                                    {altLookup.oftenNotFound && (
+                                      <div className="often-not-found-hint">
+                                        Often not found: {altLookup.item}
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : altLookup.alternatives.length === 0 ? (
+                                  <div className="alt-miss-note">
+                                    No cheaper options found below ₹
+                                    {altLookup.billedPrice}/{flag.item}.
+                                  </div>
+                                ) : (
+                                  <div className="alt-strip">
+                                    {altLookup.alternatives.map((alt, aIdx) => {
+                                      const isSelected =
+                                        selected?.alternative.supplier ===
+                                          alt.supplier &&
+                                        selected?.alternative.name === alt.name;
+                                      const savings =
+                                        alt.savingsPerUnit ??
+                                        Math.max(
+                                          0,
+                                          Number(
+                                            (
+                                              altLookup.billedPrice - alt.price
+                                            ).toFixed(2)
+                                          )
+                                        );
+
+                                      return (
+                                        <div
+                                          key={`${alt.supplier}-${alt.name}-${aIdx}`}
+                                          className={`alt-card${isSelected ? " alt-card--selected" : ""}`}
+                                        >
+                                          <div className="alt-card-top">
+                                            <img
+                                              src={alt.imageUrl}
+                                              alt={alt.name}
+                                              className="alt-card-img"
+                                            />
+                                            <div>
+                                              <div className="alt-card-name">
+                                                {alt.name}
+                                              </div>
+                                              <div className="alt-card-brand">
+                                                {alt.brand} • {alt.unit}
+                                              </div>
+                                            </div>
+                                          </div>
+                                          <div className="alt-card-supplier">
+                                            {alt.supplier}
+                                          </div>
+                                          <div className="alt-card-price-row">
+                                            <span className="alt-card-price">
+                                              ₹{alt.price}/{alt.unit}
+                                            </span>
+                                            <a
+                                              href={alt.link}
+                                              className="alt-card-link"
+                                            >
+                                              View item
+                                            </a>
+                                          </div>
+                                          <span className="alt-card-savings">
+                                            Save Rs {savings} per unit
+                                          </span>
+                                          <button
+                                            type="button"
+                                            className={`alt-use-btn${isSelected ? " alt-use-btn--selected" : ""}`}
+                                            onClick={() =>
+                                              selectAlternativeForFlag(
+                                                msg.id,
+                                                flag.item,
+                                                msg.bill,
+                                                alt
+                                              )
+                                            }
+                                          >
+                                            {isSelected
+                                              ? "Selected in draft"
+                                              : "Use this supplier"}
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
                     )}
+
+                    {repeatedHints.map((hint) => (
+                      <div
+                        key={`often-${hint.item}`}
+                        className="alt-miss-note"
+                      >
+                        <div className="often-not-found-hint">
+                          Often not found: {hint.item}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                   <span className="bubble-time">{msg.time}</span>
                 </div>

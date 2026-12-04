@@ -1,4 +1,10 @@
-import type { Bill, Flag, ReorderItem } from "../../server/src/types";
+import type {
+  AlternativeLookup,
+  Bill,
+  Flag,
+  ReorderItem,
+  UnmatchedItemHint
+} from "../../server/src/types";
 
 export class ApiClientError extends Error {
   readonly code: string;
@@ -20,6 +26,8 @@ export interface HealthStatus {
 export interface AnalyzeResponse {
   flags: Flag[];
   reorder: ReorderItem[];
+  alternatives?: AlternativeLookup[];
+  unmatched?: UnmatchedItemHint[];
 }
 
 export interface ExtractResponse {

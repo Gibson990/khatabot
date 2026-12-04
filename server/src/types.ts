@@ -3,6 +3,7 @@ export interface Item {
   qty: number;
   unit: string;
   unit_price: number;
+  unreadable?: boolean;
 }
 
 export interface Bill {
@@ -23,4 +24,36 @@ export interface ReorderItem {
   item: string;
   qty: number;
   unit: string;
+}
+
+export type MatchConfidence = "exact" | "fuzzy" | "category";
+
+export interface CatalogAlternative {
+  name: string;
+  brand: string;
+  category: string;
+  unit: string;
+  price: number;
+  supplier: string;
+  imageUrl: string;
+  link: string;
+  source: string;
+  confidence: MatchConfidence;
+  savingsPerUnit?: number;
+}
+
+export interface AlternativeLookup {
+  item: string;
+  billedPrice: number;
+  matched: boolean;
+  confidence: MatchConfidence | "none";
+  alternatives: CatalogAlternative[];
+  notice?: string;
+  oftenNotFound?: boolean;
+}
+
+export interface UnmatchedItemHint {
+  item: string;
+  count: number;
+  repeated: boolean;
 }

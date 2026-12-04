@@ -19,13 +19,19 @@ Small kirana shops often reorder stock from memory and quick phone calls. Paper 
 
 1. **Read the bill:** Upload a supplier bill photo (`JPEG`, `PNG`, or `WebP`, up to 5 MB) or tap one of 3 sample bills. In live mode, Gemini (`gemini-3.5-flash-lite` by default) extracts supplier, date, and line items; in demo mode, synthetic JSON is returned. Any quantity or rate can be fixed in the editable table before checking.
 2. **Compare against history:** Deterministic TypeScript logic (no LLM) checks the bill against 7 weeks of synthetic history for price hikes (`>=5%` above the last 3 bills' average), missing usual items (`>=3` of the last 4 bills), and low-stock quantities (`<80%` of recent average).
-3. **Draft and approve:** Generates a short Hinglish WhatsApp reorder message listing missing or low-stock items and quantities (without inventing prices). The shopkeeper edits and taps **Approve** (drafts only — nothing is sent).
+3. **Cheaper options & draft:** For price-hiked items, KhataBot checks a read-only `CatalogSource` (currently a synthetic **Test catalog, synthetic data** file) for cheaper same-unit options and lets the shopkeeper pick one or edit/approve the Hinglish WhatsApp reorder message (drafts only — nothing is sent).
+
+## Cheaper Options
+
+- When a price hike is flagged, KhataBot searches the local synthetic grocery catalog (`server/src/data/catalog.json`, labeled **Test catalog, synthetic data** — no real wholesaler integrations) and shows up to 3 cheaper alternatives with local SVG product images, per-unit savings, and a **Use this supplier** button that updates the reorder draft.
+- Matching reports explicit confidence (`exact`, `fuzzy`, `category`) and never invents a match. Unmatched items show `"No match found, you can search it yourself or add the supplier"` and repeated misses surface `"Often not found: <item>"` via a local git-ignored `unmatched.json` log.
+- See [docs/SCALING.md](docs/SCALING.md) for how `CatalogSource` plugins, matching, and safety gates work.
 
 ## Screenshots (360px mobile view, demo mode)
 
-| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") | 5. Demo Upload Notice |
-| :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-bill1-table.png" width="180" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="180" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="180" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="180" alt="Bill 3 all clear with zero flags" /> | <img src="docs/screenshots/05-demo-notice.png" width="180" alt="Demo mode banner when uploading own photo" /> |
+| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") | 5. Demo Upload Notice | 6. Cheaper Options |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01-bill1-table.png" width="160" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="160" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="160" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="160" alt="Bill 3 all clear with zero flags" /> | <img src="docs/screenshots/05-demo-notice.png" width="160" alt="Demo mode banner when uploading own photo" /> | <img src="docs/screenshots/06-cheaper-options.png" width="160" alt="Cheaper options test catalog strip and updated draft" /> |
 
 ## Demo & Live Mode Setup
 
@@ -118,6 +124,7 @@ khatabot/
 
 ### Next Steps
 - Real WhatsApp Business API integration with explicit shopkeeper send confirmation
+- **Roadmap — more `CatalogSource` plugins:** Plug in opt-in wholesaler portals, B2B wholesale apps, and official partner APIs behind `CatalogGateway`'s read-only allowlist and call caps (no real integrations are connected yet)
 - Hindi/Hinglish voice note input for hands-free stock adjustments
 - Multi-supplier history and price comparison across distributors
 - Stock count estimates informed by daily POS sales

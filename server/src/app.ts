@@ -13,9 +13,21 @@ import {
   extractBill as defaultExtractBill,
   isDemoMode as defaultIsDemoMode
 } from "./ai/index.js";
+import {
+  CatalogGateway,
+  LocalCatalogSource,
+  UnmatchedTracker,
+  type CatalogSourceLog
+} from "./catalog/index.js";
 import { loadHistory } from "./history.js";
-import { buildReorder, compareToHistory } from "./logic/index.js";
+import {
+  aggregateBillItems,
+  buildReorder,
+  compareToHistory,
+  normalizeName
+} from "./logic/index.js";
 import { BillSchema, ReorderItemSchema } from "./schemas.js";
+import type { AlternativeLookup } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const webDistDir = path.resolve(__dirname, "../../web/dist");
@@ -27,12 +39,16 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/png",
   "image/webp"
 ]);
+const NO_MATCH_NOTICE =
+  "No match found, you can search it yourself or add the supplier";
 
 export interface AppDependencies {
   extractBill?: typeof defaultExtractBill;
   draftReorder?: typeof defaultDraftReorder;
   loadHistory?: typeof loadHistory;
   isDemoMode?: typeof defaultIsDemoMode;
+  catalogGateway?: CatalogGateway;
+  unmatchedTracker?: UnmatchedTracker;
 }
 
 const DEMO_UPLOAD_NOTICE =
@@ -90,6 +106,13 @@ export function createApp(deps: AppDependencies = {}) {
   const draftReorder = deps.draftReorder ?? defaultDraftReorder;
   const getHistory = deps.loadHistory ?? loadHistory;
   const checkDemoMode = deps.isDemoMode ?? defaultIsDemoMode;
+  const catalogGateway =
+    deps.catalogGateway ??
+    new CatalogGateway({
+      sources: [new LocalCatalogSource()],
+      perBillCap: parsePositiveInt(process.env.CATALOG_PER_BILL_CAP, 30)
+    });
+  const unmatchedTracker = deps.unmatchedTracker ?? new UnmatchedTracker();
 
   const rateLimitPerMin = parsePositiveInt(process.env.RATE_LIMIT_PER_MIN, 60);
   const liveRateLimitPerMin = parsePositiveInt(
@@ -198,6 +221,86 @@ export function createApp(deps: AppDependencies = {}) {
     res.json({ ok: true, demoMode: checkDemoMode() });
   });
 
+  app.get("/api/alternatives", async (req, res, next) => {
+    try {
+      const item =
+        typeof req.query.item === "string" ? req.query.item.trim() : "";
+      if (!item) {
+        res.status(400).json({
+          error: "Query parameter 'item' is required",
+          code: "MISSING_ITEM"
+        });
+        return;
+      }
+
+      const category =
+        typeof req.query.category === "string"
+          ? req.query.category.trim() || undefined
+          : undefined;
+
+      const unit =
+        typeof req.query.unit === "string"
+          ? req.query.unit.trim() || undefined
+          : undefined;
+
+      let maxPrice: number | undefined;
+      if (typeof req.query.maxPrice === "string" && req.query.maxPrice.trim()) {
+        const parsedPrice = Number(req.query.maxPrice);
+        if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+          res.status(400).json({
+            error: "maxPrice must be a positive number",
+            code: "INVALID_MAX_PRICE"
+          });
+          return;
+        }
+        maxPrice = parsedPrice;
+      }
+
+      const result = await catalogGateway.search({
+        item,
+        category,
+        unit,
+        maxPrice
+      });
+
+      if (result.capReached) {
+        res.status(429).json({
+          error: "Catalog lookup cap reached, try again later",
+          code: "CATALOG_CAP_REACHED"
+        });
+        return;
+      }
+
+      if (!result.matched) {
+        const oftenNotFound = unmatchedTracker.getMissCount(item) >= 2;
+        res.json({
+          item,
+          maxPrice,
+          matched: false,
+          confidence: "none",
+          alternatives: [],
+          label: "Test catalog, synthetic data",
+          notice: NO_MATCH_NOTICE,
+          oftenNotFound,
+          sourceLogs: result.sourceLogs
+        });
+        return;
+      }
+
+      res.json({
+        item,
+        maxPrice,
+        matched: true,
+        confidence: result.confidence,
+        alternatives: result.alternatives,
+        label: "Test catalog, synthetic data",
+        sourceLogs: result.sourceLogs
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   app.post(
     "/api/extract",
     liveExtractLimiter,
@@ -235,7 +338,7 @@ export function createApp(deps: AppDependencies = {}) {
     }
   );
 
-  app.post("/api/analyze", (req, res, next) => {
+  app.post("/api/analyze", async (req, res, next) => {
     try {
       const parsed = BillSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -249,7 +352,65 @@ export function createApp(deps: AppDependencies = {}) {
       const history = getHistory();
       const flags = compareToHistory(parsed.data, history);
       const reorder = buildReorder(parsed.data, history, flags);
-      res.json({ flags, reorder });
+
+      const billItems = aggregateBillItems(parsed.data.items);
+      const priceHikeItems = new Set(
+        flags
+          .filter((f) => f.type === "price_hike")
+          .map((f) => normalizeName(f.item))
+      );
+
+      const billBudget = catalogGateway.createBillBudget();
+      const alternatives: AlternativeLookup[] = [];
+      const unmatchedNames: string[] = [];
+      const sourceLogs: CatalogSourceLog[] = [];
+
+      for (const billItem of billItems) {
+        const isPriceHike = priceHikeItems.has(billItem.key);
+        const searchResult = await catalogGateway.search(
+          {
+            item: billItem.name,
+            unit: billItem.unit,
+            ...(isPriceHike ? { maxPrice: billItem.unit_price } : {})
+          },
+          billBudget
+        );
+        sourceLogs.push(...searchResult.sourceLogs);
+
+        if (!searchResult.matched && !searchResult.capReached) {
+          unmatchedNames.push(billItem.name);
+        }
+
+        if (isPriceHike) {
+          alternatives.push({
+            item: billItem.name,
+            billedPrice: billItem.unit_price,
+            matched: searchResult.matched,
+            confidence: searchResult.confidence,
+            alternatives: searchResult.alternatives,
+            ...(searchResult.matched ? {} : { notice: NO_MATCH_NOTICE })
+          });
+        }
+      }
+
+      const unmatched = unmatchedTracker.recordUnmatchedForBill(unmatchedNames);
+      const repeatedSet = new Set(
+        unmatched.filter((u) => u.repeated).map((u) => normalizeName(u.item))
+      );
+
+      for (const alt of alternatives) {
+        if (!alt.matched && repeatedSet.has(normalizeName(alt.item))) {
+          alt.oftenNotFound = true;
+        }
+      }
+
+      res.json({
+        flags,
+        reorder,
+        alternatives,
+        unmatched,
+        sourceLogs
+      });
     } catch (err) {
       next(err);
     }

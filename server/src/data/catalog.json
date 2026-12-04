@@ -1,0 +1,48 @@
+[
+  { "id": "cat-oil-1", "name": "Mustard Oil", "brand": "Kisan Gold", "category": "oils", "unit": "L", "price": 138, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/mustard-oil.svg", "link": "#test-catalog/cat-oil-1" },
+  { "id": "cat-oil-2", "name": "Kachi Ghani Mustard Oil", "brand": "Shudh Gram", "category": "oils", "unit": "L", "price": 141, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/mustard-oil.svg", "link": "#test-catalog/cat-oil-2" },
+  { "id": "cat-oil-3", "name": "Mustard Oil", "brand": "Sarson Pride", "category": "oils", "unit": "L", "price": 144, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/mustard-oil.svg", "link": "#test-catalog/cat-oil-3" },
+
+  { "id": "cat-sun-1", "name": "Refined Sunflower Oil", "brand": "SunGlow", "category": "oils", "unit": "L", "price": 122, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/sunflower-oil.svg", "link": "#test-catalog/cat-sun-1" },
+  { "id": "cat-sun-2", "name": "Refined Sunflower Oil", "brand": "Kiran Lite", "category": "oils", "unit": "L", "price": 125, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/sunflower-oil.svg", "link": "#test-catalog/cat-sun-2" },
+
+  { "id": "cat-sug-1", "name": "Sugar", "brand": "Madhuram", "category": "staples", "unit": "kg", "price": 39, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/sugar.svg", "link": "#test-catalog/cat-sug-1" },
+  { "id": "cat-sug-2", "name": "Sugar", "brand": "Shubh Crystal", "category": "staples", "unit": "kg", "price": 40, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/sugar.svg", "link": "#test-catalog/cat-sug-2" },
+  { "id": "cat-sug-3", "name": "Sugar", "brand": "Gramin Sweet", "category": "staples", "unit": "kg", "price": 41, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/sugar.svg", "link": "#test-catalog/cat-sug-3" },
+
+  { "id": "cat-att-1", "name": "Atta (Whole Wheat)", "brand": "Gramin Mills", "category": "grains", "unit": "kg", "price": 34, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/atta.svg", "link": "#test-catalog/cat-att-1" },
+  { "id": "cat-att-2", "name": "Chakki Atta", "brand": "Annapurna Test", "category": "grains", "unit": "kg", "price": 35, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/atta.svg", "link": "#test-catalog/cat-att-2" },
+
+  { "id": "cat-ric-1", "name": "Basmati Rice", "brand": "Doab Royal", "category": "grains", "unit": "kg", "price": 78, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/rice.svg", "link": "#test-catalog/cat-ric-1" },
+  { "id": "cat-ric-2", "name": "Basmati Rice", "brand": "Kaveri Grain", "category": "grains", "unit": "kg", "price": 80, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/rice.svg", "link": "#test-catalog/cat-ric-2" },
+
+  { "id": "cat-too-1", "name": "Toor Dal", "brand": "Desi Harvest", "category": "pulses", "unit": "kg", "price": 124, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/dal.svg", "link": "#test-catalog/cat-too-1" },
+  { "id": "cat-too-2", "name": "Toor Dal", "brand": "Kisan Pulses", "category": "pulses", "unit": "kg", "price": 127, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/dal.svg", "link": "#test-catalog/cat-too-2" },
+
+  { "id": "cat-moo-1", "name": "Moong Dal", "brand": "Desi Harvest", "category": "pulses", "unit": "kg", "price": 102, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/dal.svg", "link": "#test-catalog/cat-moo-1" },
+  { "id": "cat-cha-1", "name": "Chana Dal", "brand": "Kisan Pulses", "category": "pulses", "unit": "kg", "price": 72, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/dal.svg", "link": "#test-catalog/cat-cha-1" },
+
+  { "id": "cat-tea-1", "name": "Tea Powder", "brand": "Assam Leaf Test", "category": "beverages", "unit": "pack", "price": 198, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/tea.svg", "link": "#test-catalog/cat-tea-1" },
+  { "id": "cat-tea-2", "name": "Tea Powder", "brand": "Chai Bagh", "category": "beverages", "unit": "pack", "price": 203, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/tea.svg", "link": "#test-catalog/cat-tea-2" },
+
+  { "id": "cat-sal-1", "name": "Iodized Salt", "brand": "Samudra Pure", "category": "staples", "unit": "kg", "price": 18, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/salt.svg", "link": "#test-catalog/cat-sal-1" },
+  { "id": "cat-sal-2", "name": "Iodized Salt", "brand": "Desi Crystal", "category": "staples", "unit": "kg", "price": 19, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/salt.svg", "link": "#test-catalog/cat-sal-2" },
+
+  { "id": "cat-bis-1", "name": "Parle-G Biscuits", "brand": "Swad Bakery Test", "category": "snacks", "unit": "pack", "price": 8, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/biscuits.svg", "link": "#test-catalog/cat-bis-1" },
+  { "id": "cat-bis-2", "name": "Glucose Biscuits", "brand": "Crisp Bite", "category": "snacks", "unit": "pack", "price": 8.5, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/biscuits.svg", "link": "#test-catalog/cat-bis-2" },
+
+  { "id": "cat-sop-1", "name": "Bath Soap", "brand": "Nirmal Care", "category": "personal_care", "unit": "piece", "price": 25, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/soap.svg", "link": "#test-catalog/cat-sop-1" },
+  { "id": "cat-sop-2", "name": "Bath Soap", "brand": "Herbal Fresh", "category": "personal_care", "unit": "piece", "price": 26, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/soap.svg", "link": "#test-catalog/cat-sop-2" },
+
+  { "id": "cat-det-1", "name": "Detergent Powder", "brand": "Ujala Wash Test", "category": "household", "unit": "kg", "price": 62, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/detergent.svg", "link": "#test-catalog/cat-det-1" },
+  { "id": "cat-det-2", "name": "Detergent Powder", "brand": "CleanWave", "category": "household", "unit": "kg", "price": 64, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/detergent.svg", "link": "#test-catalog/cat-det-2" },
+
+  { "id": "cat-poh-1", "name": "Poha", "brand": "Indori Flakes", "category": "grains", "unit": "kg", "price": 44, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/poha.svg", "link": "#test-catalog/cat-poh-1" },
+  { "id": "cat-poh-2", "name": "Poha", "brand": "Gramin Flakes", "category": "grains", "unit": "kg", "price": 46, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/poha.svg", "link": "#test-catalog/cat-poh-2" },
+
+  { "id": "cat-tur-1", "name": "Turmeric Powder", "brand": "Desi Masala Test", "category": "spices", "unit": "pack", "price": 38, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/spices.svg", "link": "#test-catalog/cat-tur-1" },
+  { "id": "cat-tur-2", "name": "Turmeric Powder", "brand": "Swad Spices", "category": "spices", "unit": "pack", "price": 40, "supplier": "Anand Kirana Hub (Test)", "imageUrl": "/catalog/spices.svg", "link": "#test-catalog/cat-tur-2" },
+
+  { "id": "cat-ghe-1", "name": "Ghee", "brand": "Dairy Pure Test", "category": "dairy", "unit": "L", "price": 515, "supplier": "Metro Cash Test Depot", "imageUrl": "/catalog/ghee.svg", "link": "#test-catalog/cat-ghe-1" },
+  { "id": "cat-ghe-2", "name": "Ghee", "brand": "Gau Amrit Test", "category": "dairy", "unit": "L", "price": 525, "supplier": "Bharat Bazaar Wholesale (Test)", "imageUrl": "/catalog/ghee.svg", "link": "#test-catalog/cat-ghe-2" }
+]

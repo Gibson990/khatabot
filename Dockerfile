@@ -23,6 +23,7 @@ COPY web/package.json ./web/package.json
 RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=builder /app/server/dist ./server/dist
+COPY --from=builder /app/server/src/data ./server/src/data
 COPY --from=builder /app/web/dist ./web/dist
 COPY --from=builder /app/data ./data
 

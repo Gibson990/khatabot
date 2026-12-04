@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiError } from "../src/ai/index.js";
 import { createApp } from "../src/app.js";
+import { UnmatchedTracker } from "../src/catalog/index.js";
 import type { Bill } from "../src/types.js";
 
 const sampleExtractedBill: Bill = {
@@ -11,12 +15,23 @@ const sampleExtractedBill: Bill = {
 };
 
 describe("API routes", () => {
+  const tempDirs: string[] = [];
+
+  function makeTempTracker(): UnmatchedTracker {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "khatabot-api-unmatched-"));
+    tempDirs.push(dir);
+    return new UnmatchedTracker(path.join(dir, "unmatched.json"));
+  }
+
   afterEach(() => {
     delete process.env.DEMO_MODE;
     delete process.env.GEMINI_API_KEY;
     delete process.env.RATE_LIMIT_PER_MIN;
     delete process.env.LIVE_RATE_LIMIT_PER_MIN;
     delete process.env.LIVE_DAILY_CAP;
+    while (tempDirs.length > 0) {
+      rmSync(tempDirs.pop()!, { recursive: true, force: true });
+    }
   });
 
   it("GET /api/health returns ok: true and reports demoMode accurately", async () => {
@@ -329,5 +344,112 @@ describe("API routes", () => {
       });
     expect(fallbackRes.status).toBe(200);
     expect(fallbackRes.body.message).toContain("Sharma Wholesale");
+  });
+
+  it("GET /api/alternatives returns cheaper synthetic alternatives and handles unmatched items", async () => {
+    const app = createApp({ unmatchedTracker: makeTempTracker() });
+
+    const okRes = await request(app).get(
+      "/api/alternatives?item=Mustard%20Oil&maxPrice=163"
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.body.matched).toBe(true);
+    expect(okRes.body.label).toBe("Test catalog, synthetic data");
+    expect(okRes.body.alternatives.length).toBeGreaterThanOrEqual(2);
+    expect(
+      okRes.body.alternatives.every((a: { price: number }) => a.price < 163)
+    ).toBe(true);
+
+    const missRes = await request(app).get(
+      "/api/alternatives?item=Dragon%20Fruit&maxPrice=200"
+    );
+    expect(missRes.status).toBe(200);
+    expect(missRes.body.matched).toBe(false);
+    expect(missRes.body.notice).toBe(
+      "No match found, you can search it yourself or add the supplier"
+    );
+
+    const badRes = await request(app).get("/api/alternatives");
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.code).toBe("MISSING_ITEM");
+  });
+
+  it("POST /api/analyze covers all matched, some matched, none matched, and repeated misses", async () => {
+    const tracker = makeTempTracker();
+    const history: Bill[] = [
+      {
+        supplier: "Sharma Wholesale",
+        date: "2026-11-22",
+        items: [
+          { name: "Mustard Oil", qty: 10, unit: "L", unit_price: 140 },
+          { name: "Imported Saffron", qty: 1, unit: "pack", unit_price: 500 }
+        ]
+      }
+    ];
+    const app = createApp({
+      loadHistory: () => history,
+      unmatchedTracker: tracker
+    });
+
+    // 1. All matched (bill1 against default history? Test with Mustard Oil + Sugar)
+    const allMatchedRes = await request(app)
+      .post("/api/analyze")
+      .send({
+        supplier: "Sharma Wholesale",
+        date: "2026-12-04",
+        items: [
+          { name: "Mustard Oil", qty: 10, unit: "L", unit_price: 163 },
+          { name: "Sugar", qty: 20, unit: "kg", unit_price: 42 }
+        ]
+      });
+    expect(allMatchedRes.status).toBe(200);
+    expect(allMatchedRes.body.unmatched).toEqual([]);
+    expect(allMatchedRes.body.alternatives).toHaveLength(1);
+    expect(allMatchedRes.body.alternatives[0].matched).toBe(true);
+
+    // 2. Some matched (Mustard Oil matched, Imported Saffron unmatched count=1)
+    const someMatchedRes = await request(app)
+      .post("/api/analyze")
+      .send({
+        supplier: "Sharma Wholesale",
+        date: "2026-12-04",
+        items: [
+          { name: "Mustard Oil", qty: 10, unit: "L", unit_price: 163 },
+          { name: "Imported Saffron", qty: 1, unit: "pack", unit_price: 600 }
+        ]
+      });
+    expect(someMatchedRes.status).toBe(200);
+    expect(someMatchedRes.body.unmatched).toEqual([
+      { item: "Imported Saffron", count: 1, repeated: false }
+    ]);
+    const saffronAlt = someMatchedRes.body.alternatives.find(
+      (a: { item: string }) => a.item === "Imported Saffron"
+    );
+    expect(saffronAlt?.matched).toBe(false);
+    expect(saffronAlt?.notice).toBe(
+      "No match found, you can search it yourself or add the supplier"
+    );
+    expect(saffronAlt?.oftenNotFound).toBeUndefined();
+
+    // 3. None matched + repeated miss (Imported Saffron hits count=2 -> repeated: true)
+    const noneMatchedRes = await request(app)
+      .post("/api/analyze")
+      .send({
+        supplier: "Sharma Wholesale",
+        date: "2026-12-04",
+        items: [
+          { name: "Imported Saffron", qty: 1, unit: "pack", unit_price: 620 },
+          { name: "Quinoa Seeds", qty: 2, unit: "kg", unit_price: 300 }
+        ]
+      });
+    expect(noneMatchedRes.status).toBe(200);
+    expect(noneMatchedRes.body.unmatched).toEqual([
+      { item: "Imported Saffron", count: 2, repeated: true },
+      { item: "Quinoa Seeds", count: 1, repeated: false }
+    ]);
+    const repeatedSaffronAlt = noneMatchedRes.body.alternatives.find(
+      (a: { item: string }) => a.item === "Imported Saffron"
+    );
+    expect(repeatedSaffronAlt?.oftenNotFound).toBe(true);
   });
 });
