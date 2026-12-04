@@ -508,5 +508,41 @@ describe("API routes", () => {
       attentionCount: 2,
       normalCount: 10
     });
+    expect(Array.isArray(analyzeRes.body.botMessages)).toBe(true);
+    const botMsgs = analyzeRes.body.botMessages as Array<{
+      type: string;
+      text?: { body: string };
+      image?: { link: string; caption?: string };
+      interactive?: {
+        type: string;
+        action: {
+          button?: string;
+          buttons?: Array<{ reply: { title: string } }>;
+          sections?: Array<{ rows: unknown[] }>;
+        };
+      };
+    }>;
+    expect(botMsgs[0]?.type).toBe("text");
+    expect(botMsgs[0]?.text?.body).toContain("2 items need attention, 10 look normal");
+    expect(botMsgs.some((m) => m.type === "image" && (m.image?.caption ?? "").includes("Test catalog"))).toBe(true);
+    expect(
+      botMsgs.some(
+        (m) =>
+          m.type === "interactive" &&
+          m.interactive?.type === "list" &&
+          (m.interactive.action.sections ?? []).reduce((s, sec) => s + sec.rows.length, 0) <= 10
+      )
+    ).toBe(true);
+
+    const draftRes = await request(app)
+      .post("/api/draft")
+      .send({
+        supplier: "Sharma Wholesale",
+        reorder: analyzeRes.body.reorder,
+        canned: true
+      });
+    expect(draftRes.status).toBe(200);
+    expect(Array.isArray(draftRes.body.botMessages)).toBe(true);
+    expect(draftRes.body.botMessages).toHaveLength(2);
   });
 });

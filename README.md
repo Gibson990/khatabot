@@ -1,6 +1,6 @@
 # KhataBot
 
-A kirana bill-to-reorder assistant that reads supplier bills, flags price hikes and missing staples against past orders, and drafts a Hinglish WhatsApp reorder message for shopkeeper approval.
+A kirana bill-to-reorder assistant that reads supplier bills, flags price hikes and missing staples against past orders, and drafts a Hinglish reorder message for shopkeeper approval inside a **simulated WhatsApp-style chat, not connected to WhatsApp**.
 
 ## Problem
 
@@ -19,23 +19,30 @@ Small kirana shops often reorder stock from memory and quick phone calls. Paper 
 
 1. **Read the bill:** Upload a supplier bill photo (`JPEG`, `PNG`, or `WebP`, up to 5 MB) or tap one of 3 sample bills. In live mode, Gemini (`gemini-3.5-flash-lite` by default) extracts supplier, date, and line items; in demo mode, synthetic JSON is returned. Any quantity or rate can be fixed in the editable table before checking.
 2. **Compare against history:** Deterministic TypeScript logic (no LLM) checks the bill against 7 weeks of synthetic history for price hikes (`>=5%` above the last 3 bills' average), missing usual items (`>=3` of the last 4 bills), and low-stock quantities (`<80%` of recent average).
-3. **Cheaper options & draft:** For price-hiked items, KhataBot checks a read-only `CatalogSource` (currently a synthetic **Test catalog, synthetic data** file) for cheaper same-unit options and lets the shopkeeper pick one or edit/approve the Hinglish WhatsApp reorder message (drafts only — nothing is sent).
+3. **Cheaper options & draft:** For price-hiked items, KhataBot checks a read-only `CatalogSource` (a **synthetic test catalog** file labeled `Test catalog, synthetic data`) and replies with WhatsApp-ready `BotMessage` image cards and quick-reply buttons (`Use option 1 / 2 / Skip`) before drafting a Hinglish reorder message (drafts only — nothing is sent).
 
 ## Cheaper Options
 
-- When a price hike is flagged, KhataBot searches the local synthetic grocery catalog (`server/src/data/catalog.json`, labeled **Test catalog, synthetic data** — no real wholesaler integrations) and shows up to 3 cheaper alternatives with local SVG product images, per-unit savings, and a **Use this supplier** button that updates the reorder draft.
+- When a price hike is flagged, KhataBot searches the local **synthetic test catalog** (`server/src/data/catalog.json`, labeled **Test catalog, synthetic data** — no real wholesaler integrations) and sends one WhatsApp-style image message per cheaper option (fixed aspect inside the bubble, caption below with supplier, rate, and savings) followed by interactive `Use option 1 / 2 / Skip` buttons or a list picker.
 - Matching reports explicit confidence (`exact`, `fuzzy`, `category`) and never invents a match. Unmatched items show `"No match found, you can search it yourself or add the supplier"` and repeated misses surface `"Often not found: <item>"` via a local git-ignored `unmatched.json` log.
 - See [docs/SCALING.md](docs/SCALING.md) for how `CatalogSource` plugins, matching, and safety gates work.
 
-## Screenshots (360px mobile view, demo mode)
+## Built WhatsApp-ready
 
-| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-bill1-table.png" width="180" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="180" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="180" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="180" alt="Bill 3 all clear with zero flags" /> |
+- **Simulated UI only:** KhataBot is a **simulated WhatsApp-style chat, not connected to WhatsApp**. Nothing is actually sent.
+- **1:1 `BotMessage` payloads ([server/src/messages.ts](server/src/messages.ts)):** Server replies return typed `text`, `image` (with caption), `interactive` reply buttons, and `interactive` list objects structured to match the WhatsApp Cloud API so a real transport adapter only swaps delivery.
+- **Verified limits enforced ([docs/WHATSAPP-DESIGN.md](docs/WHATSAPP-DESIGN.md)):** Caps text bodies (`4,096` chars), image captions (`1,024` chars, JPEG/PNG `<= 5 MB`), reply buttons (`<= 3` buttons, `20`-char titles, `1,024`-char body), list messages (`<= 10` rows across sections, `20`-char trigger button, `24`-char row/section titles, `72`-char descriptions), and notes the **24-hour** customer service window rule. Long bills summarize first, show at most `5` flagged lines + `"+N more"`, and chunk remaining rows into `<= 10`-row bottom-sheet lists.
+- **What is not built:** No Meta Business account, no webhook endpoint, no WhatsApp phone number registration, and no live message sending.
 
-| 5. Demo Upload Notice | 6. Cheaper Options | 7. Four Sample Scenarios | 8. Summary-First (10+ Items) |
+## Screenshots (WhatsApp-native UI & 360px demo mode)
+
+| 1. 320px Mobile Media & Quick Replies | 2. 360px Long Bill & Zero Footer Overlap | 3. 900px Desktop Phone Frame |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/09-whatsapp-320px.png" width="180" alt="320px WhatsApp-style image option bubble and quick reply buttons" /> | <img src="docs/screenshots/10-whatsapp-360px.png" width="180" alt="360px long bill Show all items list trigger above sticky footer" /> | <img src="docs/screenshots/11-whatsapp-desktop-900px.png" width="220" alt="900px desktop phone frame with approved Hinglish reorder draft" /> |
+
+| 4. Extracted Editable Table | 5. Price Hike & Missing Flags | 6. Clean Bill ("All clear") | 7. Four Sample Scenarios |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/05-demo-notice.png" width="180" alt="Demo mode banner when uploading own photo" /> | <img src="docs/screenshots/06-cheaper-options.png" width="180" alt="Cheaper options test catalog strip and updated draft" /> | <img src="docs/screenshots/07-sample-buttons.png" width="180" alt="Four sample buttons at 360px" /> | <img src="docs/screenshots/08-summary-first.png" width="180" alt="Summary-first view for 10+ item bills" /> |
+| <img src="docs/screenshots/01-bill1-table.png" width="160" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="160" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="160" alt="Bill 3 all clear with zero flags" /> | <img src="docs/screenshots/07-sample-buttons.png" width="160" alt="Four sample buttons at 360px" /> |
 
 ## Demo & Live Mode Setup
 
@@ -83,6 +90,8 @@ Serves both `/api/*` and the compiled web app on `http://localhost:8787` (or `PO
 npm test
 ```
 
+Runs **50 tests across 7 Vitest suites** (business logic, data validation, catalog matching & unit guards, WhatsApp `BotMessage` payload limits, mocked AI extraction/drafting, API routes, and UI helper checks).
+
 ## Tech Stack
 
 - **Frontend:** React, TypeScript, Vite (`web/`)
@@ -97,16 +106,20 @@ npm test
 khatabot/
 ├── data/
 │   ├── history.json           # 7 synthetic weekly bills (25 kirana items)
-│   └── sample-bills/          # 3 synthetic demo bills (bill1, bill2, bill3)
+│   └── sample-bills/          # Synthetic demo bills (bill1, bill2, bill3, blurry-bill)
 ├── docs/
-│   └── screenshots/           # 360px demo screenshots
+│   ├── SCALING.md             # CatalogSource plugin & matching scaling notes
+│   ├── WHATSAPP-DESIGN.md     # Verified WhatsApp Cloud API limits & payload map
+│   └── screenshots/           # 320px, 360px, and 900px demo screenshots
 ├── server/
 │   ├── src/
 │   │   ├── ai/                # Gemini SDK client, extraction, drafting, demo mode
+│   │   ├── catalog/           # CatalogSource, unit guards, unmatched tracker
 │   │   ├── logic/             # Name normalization, comparison flags, reorder builder
 │   │   ├── app.ts             # Express API, rate limits, static web serving
+│   │   ├── messages.ts        # WhatsApp-native BotMessage union & limit truncation
 │   │   └── types.ts           # Shared Item, Bill, Flag, ReorderItem types
-│   └── tests/                 # Vitest and Supertest suites
+│   └── tests/                 # 7 Vitest + Supertest suites (50 tests)
 ├── web/
 │   └── src/                   # Mobile-first WhatsApp-style chat UI
 ├── DEPLOY.md

@@ -1,3 +1,4 @@
+import type { BotMessage } from "../../server/src/messages";
 import type {
   AlternativeLookup,
   Bill,
@@ -32,6 +33,12 @@ export interface AnalyzeResponse {
   alternatives?: AlternativeLookup[];
   unmatched?: UnmatchedItemHint[];
   summary?: BillSummary;
+  botMessages?: BotMessage[];
+}
+
+export interface DraftResponse {
+  message: string;
+  botMessages?: BotMessage[];
 }
 
 export interface ExtractResponse {

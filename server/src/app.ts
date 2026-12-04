@@ -29,6 +29,11 @@ import {
   normalizeName,
   summarizeBillAttention
 } from "./logic/index.js";
+import {
+  buildAnalyzeBotMessages,
+  buildDraftBotMessages,
+  type BotMessage
+} from "./messages.js";
 import { BillSchema, ReorderItemSchema } from "./schemas.js";
 import type { AlternativeLookup } from "./types.js";
 
@@ -427,6 +432,14 @@ export function createApp(deps: AppDependencies = {}) {
       }
 
       const summary = summarizeBillAttention(parsed.data, flags);
+      const botMessages: BotMessage[] = buildAnalyzeBotMessages({
+        bill: parsed.data,
+        flags,
+        reorder,
+        alternatives,
+        unmatched,
+        summary
+      });
 
       res.json({
         flags,
@@ -434,7 +447,8 @@ export function createApp(deps: AppDependencies = {}) {
         alternatives,
         unmatched,
         summary,
-        sourceLogs
+        sourceLogs,
+        botMessages
       });
     } catch (err) {
       next(err);
@@ -456,7 +470,8 @@ export function createApp(deps: AppDependencies = {}) {
         parsed.data.canned === true
           ? buildDemoDraft(parsed.data.reorder, parsed.data.supplier)
           : await draftReorder(parsed.data.reorder, parsed.data.supplier);
-      res.json({ message });
+      const botMessages = buildDraftBotMessages(message);
+      res.json({ message, botMessages });
     } catch (err) {
       next(err);
     }
