@@ -452,4 +452,61 @@ describe("API routes", () => {
     );
     expect(repeatedSaffronAlt?.oftenNotFound).toBe(true);
   });
+
+  it("serves bundled sample bills and blurry-bill offline even in live mode without burning quota", async () => {
+    process.env.LIVE_DAILY_CAP = "1";
+    const liveMockExtract = vi.fn().mockRejectedValue(new Error("Should not call live extract"));
+    const liveMockDraft = vi.fn().mockRejectedValue(new Error("Should not call live draft"));
+    const app = createApp({
+      isDemoMode: () => false,
+      extractBill: liveMockExtract,
+      draftReorder: liveMockDraft,
+      unmatchedTracker: makeTempTracker()
+    });
+
+    for (const sample of ["bill1", "bill2", "bill3", "blurry-bill"]) {
+      const res = await request(app)
+        .post("/api/extract")
+        .field("sample", sample)
+        .attach("image", Buffer.from("sample-png"), {
+          filename: `${sample}.png`,
+          contentType: "image/png"
+        });
+      expect(res.status).toBe(200);
+      expect(res.body.demoNotice).toBeUndefined();
+      if (sample === "blurry-bill") {
+        expect(res.body.items.some((i: { unreadable?: boolean }) => i.unreadable)).toBe(true);
+      }
+    }
+
+    const draftRes = await request(app)
+      .post("/api/draft")
+      .send({
+        supplier: "Sharma Wholesale",
+        reorder: [{ item: "Sugar", qty: 25, unit: "kg" }],
+        canned: true
+      });
+    expect(draftRes.status).toBe(200);
+    expect(draftRes.body.message).toContain("Sugar: 25 kg");
+    expect(liveMockExtract).not.toHaveBeenCalled();
+    expect(liveMockDraft).not.toHaveBeenCalled();
+  });
+
+  it("includes summary counts on POST /api/analyze for 10+ item bills", async () => {
+    const app = createApp({ unmatchedTracker: makeTempTracker() });
+    const bill1 = await request(app)
+      .post("/api/extract")
+      .field("sample", "bill1")
+      .attach("image", Buffer.from("b1"), {
+        filename: "bill1.png",
+        contentType: "image/png"
+      });
+    const analyzeRes = await request(app).post("/api/analyze").send(bill1.body);
+    expect(analyzeRes.status).toBe(200);
+    expect(analyzeRes.body.summary).toEqual({
+      totalItems: 11,
+      attentionCount: 2,
+      normalCount: 10
+    });
+  });
 });

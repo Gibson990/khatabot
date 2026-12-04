@@ -9,9 +9,11 @@ import multer from "multer";
 import { z } from "zod";
 import {
   AiError,
+  buildDemoDraft,
   draftReorder as defaultDraftReorder,
   extractBill as defaultExtractBill,
-  isDemoMode as defaultIsDemoMode
+  isDemoMode as defaultIsDemoMode,
+  loadSampleBill
 } from "./ai/index.js";
 import {
   CatalogGateway,
@@ -24,7 +26,8 @@ import {
   aggregateBillItems,
   buildReorder,
   compareToHistory,
-  normalizeName
+  normalizeName,
+  summarizeBillAttention
 } from "./logic/index.js";
 import { BillSchema, ReorderItemSchema } from "./schemas.js";
 import type { AlternativeLookup } from "./types.js";
@@ -59,7 +62,8 @@ const DraftRequestSchema = z.object({
   supplier: z.preprocess(
     (val) => (typeof val === "string" && val.trim() ? val.trim() : undefined),
     z.string().default("Sharma Wholesale")
-  )
+  ),
+  canned: z.boolean().optional()
 });
 
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
@@ -301,42 +305,60 @@ export function createApp(deps: AppDependencies = {}) {
     }
   });
 
-  app.post(
-    "/api/extract",
-    liveExtractLimiter,
-    liveDailyCapGuard,
-    uploadFields,
-    async (req, res, next) => {
-      try {
-        const file = pickUploadedFile(req);
-        if (!file) {
-          res.status(400).json({
-            error: "Please upload a bill image (JPEG, PNG, or WebP)",
-            code: "MISSING_FILE"
-          });
+  const runMiddleware = (
+    mw: express.RequestHandler,
+    req: express.Request,
+    res: express.Response
+  ) =>
+    new Promise<boolean>((resolve, reject) => {
+      mw(req, res, (err?: unknown) => {
+        if (err) {
+          reject(err);
           return;
         }
+        resolve(!res.headersSent);
+      });
+    });
 
-        const sampleField =
-          typeof req.body?.sample === "string" ? req.body.sample.trim() : "";
-        const isSampleSelection =
-          /^bill\s*[123]$/i.test(sampleField) ||
-          /^bill[123]\.(png|jpe?g|webp)$/i.test(file.originalname);
-        const sampleHint = sampleField || file.originalname;
-
-        const bill = await extractBill(file.buffer, file.mimetype, {
-          filenameHint: sampleHint
+  app.post("/api/extract", uploadFields, async (req, res, next) => {
+    try {
+      const file = pickUploadedFile(req);
+      if (!file) {
+        res.status(400).json({
+          error: "Please upload a bill image (JPEG, PNG, or WebP)",
+          code: "MISSING_FILE"
         });
-        if (checkDemoMode() && !isSampleSelection) {
-          res.json({ ...bill, demoNotice: DEMO_UPLOAD_NOTICE });
-          return;
-        }
-        res.json(bill);
-      } catch (err) {
-        next(err);
+        return;
       }
+
+      const sampleField =
+        typeof req.body?.sample === "string" ? req.body.sample.trim() : "";
+      const isSampleSelection =
+        /^(bill\s*[123]|blurry(-?bill)?)$/i.test(sampleField) ||
+        /^(bill[123]|blurry-bill)\.(png|jpe?g|webp)$/i.test(file.originalname);
+      const sampleHint = sampleField || file.originalname;
+
+      if (isSampleSelection) {
+        const bill = loadSampleBill(sampleHint);
+        res.json(bill);
+        return;
+      }
+
+      if (!(await runMiddleware(liveExtractLimiter, req, res))) return;
+      if (!(await runMiddleware(liveDailyCapGuard, req, res))) return;
+
+      const bill = await extractBill(file.buffer, file.mimetype, {
+        filenameHint: sampleHint
+      });
+      if (checkDemoMode()) {
+        res.json({ ...bill, demoNotice: DEMO_UPLOAD_NOTICE });
+        return;
+      }
+      res.json(bill);
+    } catch (err) {
+      next(err);
     }
-  );
+  });
 
   app.post("/api/analyze", async (req, res, next) => {
     try {
@@ -404,11 +426,14 @@ export function createApp(deps: AppDependencies = {}) {
         }
       }
 
+      const summary = summarizeBillAttention(parsed.data, flags);
+
       res.json({
         flags,
         reorder,
         alternatives,
         unmatched,
+        summary,
         sourceLogs
       });
     } catch (err) {
@@ -427,10 +452,10 @@ export function createApp(deps: AppDependencies = {}) {
         return;
       }
 
-      const message = await draftReorder(
-        parsed.data.reorder,
-        parsed.data.supplier
-      );
+      const message =
+        parsed.data.canned === true
+          ? buildDemoDraft(parsed.data.reorder, parsed.data.supplier)
+          : await draftReorder(parsed.data.reorder, parsed.data.supplier);
       res.json({ message });
     } catch (err) {
       next(err);

@@ -12,6 +12,7 @@ import { AiError, classifyAiError } from "./errors.js";
 export interface DraftReorderOptions {
   timeoutMs?: number;
   client?: GenAiClient;
+  forceDemo?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -25,7 +26,11 @@ export async function draftReorder(
   supplierName: string,
   options: DraftReorderOptions = {}
 ): Promise<string> {
-  if ((!options.client && isDemoMode()) || reorderList.length === 0) {
+  if (
+    options.forceDemo ||
+    (!options.client && isDemoMode()) ||
+    reorderList.length === 0
+  ) {
     return buildDemoDraft(reorderList, supplierName);
   }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type {
   AlternativeLookup,
   Bill,
+  BillSummary,
   CatalogAlternative,
   Flag,
   FlagType,
@@ -12,9 +13,10 @@ import {
   ApiClientError,
   analyzeBill,
   checkHealth,
-  createSampleBillFile,
   draftReorderMessage,
-  extractBillImage
+  extractBillImage,
+  fetchSampleBillFile,
+  type SampleKey
 } from "./api";
 import {
   buildDraftWithAlternatives,
@@ -41,6 +43,8 @@ type ChatMessage =
       sender: "bot";
       kind: "bill_table";
       bill: Bill;
+      isSampleFlow: boolean;
+      expanded: boolean;
       confirmed: boolean;
       time: string;
     }
@@ -53,6 +57,8 @@ type ChatMessage =
       reorder: ReorderItem[];
       alternatives: AlternativeLookup[];
       unmatched: UnmatchedItemHint[];
+      summary?: BillSummary;
+      showAllItems: boolean;
       selectedByItem: Record<string, SelectedAlternative>;
       time: string;
     }
@@ -173,7 +179,7 @@ export default function App() {
 
   async function runExtract(
     file: File,
-    sampleHint?: string
+    sampleHint?: SampleKey
   ): Promise<void> {
     setBusy(true);
     clearTypingAndErrors();
@@ -205,6 +211,8 @@ export default function App() {
           sender: "bot",
           kind: "bill_table",
           bill,
+          isSampleFlow: Boolean(sampleHint),
+          expanded: bill.items.length < 10,
           confirmed: false,
           time: nowTime()
         }
@@ -253,26 +261,28 @@ export default function App() {
     void runExtract(file);
   }
 
-  function handleSampleClick(sampleNum: 1 | 2 | 3) {
+  async function handleSampleClick(sampleKey: SampleKey) {
     if (busy) return;
-    const labels: Record<1 | 2 | 3, string> = {
-      1: "Sample bill 1 (Oil hike, no sugar)",
-      2: "Sample bill 2 (Low sugar, missing staples)",
-      3: "Sample bill 3 (Full restock)"
+    const labels: Record<SampleKey, string> = {
+      bill1: "Sample bill 1 (Oil hike, no sugar)",
+      bill2: "Sample bill 2 (Low sugar, cheaper oil)",
+      bill3: "Sample bill 3 (All clear)",
+      "blurry-bill": "Blurry sample bill (unreadable rows)"
     };
     setDemoNotice(null);
-    const file = createSampleBillFile(sampleNum);
+    const { file, previewUrl } = await fetchSampleBillFile(sampleKey);
     setMessages((prev) => [
       ...prev,
       {
         id: makeId(),
         sender: "user",
         kind: "upload",
-        label: labels[sampleNum],
+        label: labels[sampleKey],
+        previewUrl,
         time: nowTime()
       }
     ]);
-    void runExtract(file, `bill${sampleNum}`);
+    void runExtract(file, sampleKey);
   }
 
   function updateBillField(
@@ -295,7 +305,11 @@ export default function App() {
     );
   }
 
-  async function handleConfirmBill(msgId: string, bill: Bill) {
+  async function handleConfirmBill(
+    msgId: string,
+    bill: Bill,
+    isSampleFlow = false
+  ) {
     if (busy) return;
     setBusy(true);
     clearTypingAndErrors();
@@ -318,7 +332,11 @@ export default function App() {
     try {
       const supplierName = bill.supplier?.trim() || "Sharma Wholesale";
       const analysis = await analyzeBill({ ...bill, supplier: supplierName });
-      const draft = await draftReorderMessage(analysis.reorder, supplierName);
+      const draft = await draftReorderMessage(
+        analysis.reorder,
+        supplierName,
+        isSampleFlow
+      );
 
       setMessages((prev) => [
         ...prev.filter((m) => m.kind !== "typing"),
@@ -331,6 +349,8 @@ export default function App() {
           reorder: analysis.reorder,
           alternatives: analysis.alternatives ?? [],
           unmatched: analysis.unmatched ?? [],
+          summary: analysis.summary,
+          showAllItems: false,
           selectedByItem: {},
           time: nowTime()
         },
@@ -354,10 +374,30 @@ export default function App() {
             : m
         )
       );
-      pushError(err, () => handleConfirmBill(msgId, bill));
+      pushError(err, () => handleConfirmBill(msgId, bill, isSampleFlow));
     } finally {
       setBusy(false);
     }
+  }
+
+  function toggleTableExpanded(msgId: string) {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.kind === "bill_table"
+          ? { ...m, expanded: !m.expanded }
+          : m
+      )
+    );
+  }
+
+  function toggleFlagsAllItems(msgId: string) {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.kind === "flags"
+          ? { ...m, showAllItems: !m.showAllItems }
+          : m
+      )
+    );
   }
 
   function selectAlternativeForFlag(
@@ -540,12 +580,23 @@ export default function App() {
           }
 
           if (msg.kind === "bill_table") {
+            const isLongBill = msg.bill.items.length >= 10;
+            const visibleIndexes =
+              !isLongBill || msg.expanded
+                ? msg.bill.items.map((_, idx) => idx)
+                : msg.bill.items
+                    .map((it, idx) => ({ it, idx }))
+                    .filter(({ it, idx }) => it.unreadable || idx < 4)
+                    .map(({ idx }) => idx);
+
             return (
               <div key={msg.id} className="bubble-row bot">
                 <div className="bubble bot" style={{ width: "100%" }}>
                   <div className="bill-meta">
                     <strong>{msg.bill.supplier}</strong>
-                    <span>{msg.bill.date}</span>
+                    <span>
+                      {msg.bill.date} ({msg.bill.items.length} items)
+                    </span>
                   </div>
                   <div className="items-table-wrap">
                     <table className="items-table">
@@ -557,74 +608,94 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {msg.bill.items.map((item, idx) => (
-                          <tr key={`${item.name}-${idx}`}>
-                            <td>
-                              <div>{item.name}</div>
-                              <div
-                                style={{
-                                  fontSize: "0.72rem",
-                                  color: item.unreadable
-                                    ? "var(--wa-warn-text)"
-                                    : "var(--wa-muted)",
-                                  fontWeight: item.unreadable ? 700 : 400
-                                }}
-                              >
-                                {item.unreadable
-                                  ? `${item.unit} • could not read`
-                                  : item.unit}
-                              </div>
-                            </td>
-                            <td>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                aria-label={`${item.name} quantity`}
-                                className="cell-input"
-                                value={item.qty}
-                                disabled={msg.confirmed || busy}
-                                onChange={(e) =>
-                                  updateBillField(
-                                    msg.id,
-                                    idx,
-                                    "qty",
-                                    e.target.value
-                                  )
-                                }
-                              />
-                            </td>
-                            <td>
-                              <input
-                                type="number"
-                                min={0}
-                                step="any"
-                                aria-label={`${item.name} price`}
-                                className="cell-input"
-                                value={item.unit_price}
-                                disabled={msg.confirmed || busy}
-                                onChange={(e) =>
-                                  updateBillField(
-                                    msg.id,
-                                    idx,
-                                    "unit_price",
-                                    e.target.value
-                                  )
-                                }
-                              />
-                            </td>
-                          </tr>
-                        ))}
+                        {visibleIndexes.map((idx) => {
+                          const item = msg.bill.items[idx]!;
+                          return (
+                            <tr key={`${item.name}-${idx}`}>
+                              <td>
+                                <div>{item.name}</div>
+                                <div
+                                  style={{
+                                    fontSize: "0.72rem",
+                                    color: item.unreadable
+                                      ? "var(--wa-warn-text)"
+                                      : "var(--wa-muted)",
+                                    fontWeight: item.unreadable ? 700 : 400
+                                  }}
+                                >
+                                  {item.unreadable
+                                    ? `${item.unit} • could not read`
+                                    : item.unit}
+                                </div>
+                              </td>
+                              <td>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  aria-label={`${item.name} quantity`}
+                                  className="cell-input"
+                                  value={item.qty}
+                                  disabled={msg.confirmed || busy}
+                                  onChange={(e) =>
+                                    updateBillField(
+                                      msg.id,
+                                      idx,
+                                      "qty",
+                                      e.target.value
+                                    )
+                                  }
+                                />
+                              </td>
+                              <td>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="any"
+                                  aria-label={`${item.name} price`}
+                                  className="cell-input"
+                                  value={item.unit_price}
+                                  disabled={msg.confirmed || busy}
+                                  onChange={(e) =>
+                                    updateBillField(
+                                      msg.id,
+                                      idx,
+                                      "unit_price",
+                                      e.target.value
+                                    )
+                                  }
+                                />
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
+                  {isLongBill && (
+                    <button
+                      type="button"
+                      className="show-all-btn"
+                      onClick={() => toggleTableExpanded(msg.id)}
+                    >
+                      {msg.expanded
+                        ? "Hide extra rows"
+                        : `Show all items (${msg.bill.items.length})`}
+                    </button>
+                  )}
                   {!msg.confirmed && (
                     <div className="btn-row">
                       <button
                         type="button"
                         className="btn btn-primary"
                         disabled={busy}
-                        onClick={() => void handleConfirmBill(msg.id, msg.bill)}
+                        onClick={() =>
+                          void handleConfirmBill(
+                            msg.id,
+                            msg.bill,
+                            msg.isSampleFlow
+                          )
+                        }
                       >
                         Check prices &amp; stock
                       </button>
@@ -638,12 +709,46 @@ export default function App() {
 
           if (msg.kind === "flags") {
             const repeatedHints = msg.unmatched.filter((u) => u.repeated);
+            const isLongSummary = msg.bill.items.length >= 10;
+            const summary = msg.summary ?? {
+              totalItems: msg.bill.items.length,
+              attentionCount: msg.flags.length,
+              normalCount: Math.max(
+                0,
+                msg.bill.items.length -
+                  msg.flags.filter((f) => f.type !== "missing_usual").length
+              )
+            };
+            const attentionWord =
+              summary.attentionCount === 1 ? "item needs" : "items need";
+            const unreadableRows = msg.bill.items.filter((i) => i.unreadable);
+
             return (
               <div key={msg.id} className="bubble-row bot">
                 <div className="bubble bot" style={{ width: "100%" }}>
                   <strong>Bill check vs last 7 weeks</strong>
+                  {isLongSummary && (
+                    <div
+                      className={`summary-line${summary.attentionCount > 0 ? " summary-line--attention" : ""}`}
+                    >
+                      {summary.attentionCount} {attentionWord} attention,{" "}
+                      {summary.normalCount} look normal
+                    </div>
+                  )}
                   <div className="flag-list">
-                    {msg.flags.length === 0 ? (
+                    {unreadableRows.map((row, uIdx) => (
+                      <div
+                        key={`unread-${row.name}-${uIdx}`}
+                        className="flag-card missing_usual"
+                      >
+                        <div className="flag-tag">Could not read</div>
+                        <div className="flag-title">{row.name}</div>
+                        <div className="flag-detail">
+                          Could not read qty/rate clearly — enter values in table if needed.
+                        </div>
+                      </div>
+                    ))}
+                    {msg.flags.length === 0 && unreadableRows.length === 0 ? (
                       <div className="flag-card all_good">
                         <div className="flag-title">All clear</div>
                         <div className="flag-detail">
@@ -796,6 +901,36 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+                  {isLongSummary && (
+                    <>
+                      <button
+                        type="button"
+                        className="show-all-btn"
+                        onClick={() => toggleFlagsAllItems(msg.id)}
+                      >
+                        {msg.showAllItems
+                          ? "Hide all items"
+                          : `Show all items (${msg.bill.items.length})`}
+                      </button>
+                      {msg.showAllItems && (
+                        <div className="collapsed-items-list">
+                          {msg.bill.items.map((item, iIdx) => (
+                            <div
+                              key={`all-${item.name}-${iIdx}`}
+                              className="collapsed-item-row"
+                            >
+                              <span>{item.name}</span>
+                              <span>
+                                {item.unreadable
+                                  ? "could not read"
+                                  : `${item.qty} ${item.unit} @ ₹${item.unit_price}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
                   <span className="bubble-time">{msg.time}</span>
                 </div>
               </div>
@@ -889,7 +1024,7 @@ export default function App() {
               type="button"
               className="sample-btn"
               disabled={busy}
-              onClick={() => handleSampleClick(1)}
+              onClick={() => void handleSampleClick("bill1")}
             >
               Try sample bill 1
             </button>
@@ -897,7 +1032,7 @@ export default function App() {
               type="button"
               className="sample-btn"
               disabled={busy}
-              onClick={() => handleSampleClick(2)}
+              onClick={() => void handleSampleClick("bill2")}
             >
               Try sample bill 2
             </button>
@@ -905,9 +1040,17 @@ export default function App() {
               type="button"
               className="sample-btn"
               disabled={busy}
-              onClick={() => handleSampleClick(3)}
+              onClick={() => void handleSampleClick("bill3")}
             >
               Try sample bill 3
+            </button>
+            <button
+              type="button"
+              className="sample-btn"
+              disabled={busy}
+              onClick={() => void handleSampleClick("blurry-bill")}
+            >
+              Try a blurry bill
             </button>
           </div>
         </div>

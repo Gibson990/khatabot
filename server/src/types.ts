@@ -57,3 +57,9 @@ export interface UnmatchedItemHint {
   count: number;
   repeated: boolean;
 }
+
+export interface BillSummary {
+  totalItems: number;
+  attentionCount: number;
+  normalCount: number;
+}

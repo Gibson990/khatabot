@@ -1,10 +1,13 @@
 import type {
   AlternativeLookup,
   Bill,
+  BillSummary,
   Flag,
   ReorderItem,
   UnmatchedItemHint
 } from "../../server/src/types";
+
+export type SampleKey = "bill1" | "bill2" | "bill3" | "blurry-bill";
 
 export class ApiClientError extends Error {
   readonly code: string;
@@ -28,6 +31,7 @@ export interface AnalyzeResponse {
   reorder: ReorderItem[];
   alternatives?: AlternativeLookup[];
   unmatched?: UnmatchedItemHint[];
+  summary?: BillSummary;
 }
 
 export interface ExtractResponse {
@@ -42,9 +46,27 @@ const TINY_PNG_BYTES = new Uint8Array([
   69, 78, 68, 174, 66, 96, 130
 ]);
 
-export function createSampleBillFile(sampleNumber: 1 | 2 | 3): File {
+export async function fetchSampleBillFile(
+  sampleKey: SampleKey
+): Promise<{ file: File; previewUrl: string }> {
+  const previewUrl = `/samples/${sampleKey}.png`;
+  try {
+    const res = await fetch(previewUrl);
+    if (res.ok) {
+      const blob = await res.blob();
+      return {
+        file: new File([blob], `${sampleKey}.png`, { type: "image/png" }),
+        previewUrl
+      };
+    }
+  } catch {
+    // Fallback to tiny valid PNG bytes if offline fetch of static asset fails
+  }
   const blob = new Blob([TINY_PNG_BYTES], { type: "image/png" });
-  return new File([blob], `bill${sampleNumber}.png`, { type: "image/png" });
+  return {
+    file: new File([blob], `${sampleKey}.png`, { type: "image/png" }),
+    previewUrl
+  };
 }
 
 async function parseJsonOrThrow<T>(res: Response): Promise<T> {
@@ -117,12 +139,13 @@ export async function analyzeBill(bill: Bill): Promise<AnalyzeResponse> {
 
 export async function draftReorderMessage(
   reorder: ReorderItem[],
-  supplier: string
+  supplier: string,
+  canned = false
 ): Promise<string> {
   const res = await safeFetch("/api/draft", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reorder, supplier })
+    body: JSON.stringify({ reorder, supplier, ...(canned ? { canned: true } : {}) })
   });
   const data = await parseJsonOrThrow<{ message: string }>(res);
   return data.message;

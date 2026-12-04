@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildReorder, compareToHistory, normalizeName } from "../src/logic/index.js";
+import {
+  buildReorder,
+  compareToHistory,
+  normalizeName,
+  summarizeBillAttention
+} from "../src/logic/index.js";
 import type { Bill } from "../src/types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -200,5 +205,28 @@ describe("buildReorder", () => {
         { type: "price_hike", item: "Sugar", detail: "up 10%" }
       ])
     ).toEqual([]);
+  });
+});
+
+describe("summarizeBillAttention", () => {
+  it("counts items needing attention vs normal items for 10+ item bills", () => {
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      name: `Item ${i + 1}`,
+      qty: 10,
+      unit: "kg",
+      unit_price: 50,
+      ...(i === 2 ? { unreadable: true } : {})
+    }));
+    const bill = makeBill("2026-12-04", items);
+    const flags = [
+      { type: "price_hike" as const, item: "Item 1", detail: "up" },
+      { type: "low_stock" as const, item: "Item 2", detail: "low" }
+    ];
+
+    expect(summarizeBillAttention(bill, flags)).toEqual({
+      totalItems: 20,
+      attentionCount: 3,
+      normalCount: 17
+    });
   });
 });

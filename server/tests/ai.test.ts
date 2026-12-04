@@ -145,6 +145,11 @@ describe("AI extraction and drafting", () => {
     });
     expect(bill3.items.some((i) => i.name === "Sugar" && i.qty === 25)).toBe(true);
 
+    const blurry = await extractBill(fakeImage, "image/png", {
+      filenameHint: "blurry-bill.png"
+    });
+    expect(blurry.items.some((i) => i.unreadable === true)).toBe(true);
+
     const draft = await draftReorder(
       [{ item: "Sugar", qty: 25, unit: "kg" }],
       "Sharma Wholesale"

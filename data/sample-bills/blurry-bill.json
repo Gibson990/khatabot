@@ -1,0 +1,11 @@
+{
+  "supplier": "Sharma Wholesale",
+  "date": "2026-12-04",
+  "items": [
+    { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37, "unreadable": false },
+    { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 83, "unreadable": false },
+    { "name": "Sugar", "qty": 0, "unit": "kg", "unit_price": 0, "unreadable": true },
+    { "name": "Mustard Oil", "qty": 0, "unit": "L", "unit_price": 0, "unreadable": true },
+    { "name": "Toor Dal", "qty": 0, "unit": "kg", "unit_price": 0, "unreadable": true }
+  ]
+}

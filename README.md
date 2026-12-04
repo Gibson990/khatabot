@@ -29,9 +29,13 @@ Small kirana shops often reorder stock from memory and quick phone calls. Paper 
 
 ## Screenshots (360px mobile view, demo mode)
 
-| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") | 5. Demo Upload Notice | 6. Cheaper Options |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-bill1-table.png" width="160" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="160" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="160" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="160" alt="Bill 3 all clear with zero flags" /> | <img src="docs/screenshots/05-demo-notice.png" width="160" alt="Demo mode banner when uploading own photo" /> | <img src="docs/screenshots/06-cheaper-options.png" width="160" alt="Cheaper options test catalog strip and updated draft" /> |
+| 1. Extracted Editable Table | 2. Price Hike & Missing Flags | 3. Approved Hinglish Draft | 4. Clean Bill ("All clear") |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/01-bill1-table.png" width="180" alt="Bill 1 extracted editable table" /> | <img src="docs/screenshots/02-bill1-flags.png" width="180" alt="Bill 1 price hike and missing sugar flags" /> | <img src="docs/screenshots/03-draft-approved.png" width="180" alt="Approved Hinglish WhatsApp reorder draft" /> | <img src="docs/screenshots/04-bill3-all-clear.png" width="180" alt="Bill 3 all clear with zero flags" /> |
+
+| 5. Demo Upload Notice | 6. Cheaper Options | 7. Four Sample Scenarios | 8. Summary-First (10+ Items) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/05-demo-notice.png" width="180" alt="Demo mode banner when uploading own photo" /> | <img src="docs/screenshots/06-cheaper-options.png" width="180" alt="Cheaper options test catalog strip and updated draft" /> | <img src="docs/screenshots/07-sample-buttons.png" width="180" alt="Four sample buttons at 360px" /> | <img src="docs/screenshots/08-summary-first.png" width="180" alt="Summary-first view for 10+ item bills" /> |
 
 ## Demo & Live Mode Setup
 

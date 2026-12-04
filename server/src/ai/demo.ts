@@ -7,8 +7,13 @@ import type { Bill, ReorderItem } from "../types.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sampleBillsDir = path.resolve(__dirname, "../../../data/sample-bills");
 
-/** Picks bill1, bill2, or bill3 from an optional filename hint (default bill1). */
-export function resolveSampleBillKey(filenameHint?: string): "bill1" | "bill2" | "bill3" {
+/** Picks bill1, bill2, bill3, or blurry-bill from an optional filename hint (default bill1). */
+export function resolveSampleBillKey(
+  filenameHint?: string
+): "bill1" | "bill2" | "bill3" | "blurry-bill" {
+  if (filenameHint && /blurry/i.test(filenameHint)) {
+    return "blurry-bill";
+  }
   const match = filenameHint?.match(/bill\s*([123])|\b([123])\b/i);
   const num = match?.[1] ?? match?.[2];
   if (num === "2") return "bill2";

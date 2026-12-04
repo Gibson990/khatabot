@@ -15,6 +15,7 @@ export interface ExtractBillOptions {
   filenameHint?: string;
   timeoutMs?: number;
   client?: GenAiClient;
+  forceSample?: boolean;
 }
 
 const DEFAULT_TIMEOUT_MS = 25_000;
@@ -145,7 +146,7 @@ export async function extractBill(
   mimeType: string,
   options: ExtractBillOptions = {}
 ): Promise<Bill> {
-  if (!options.client && isDemoMode()) {
+  if (options.forceSample || (!options.client && isDemoMode())) {
     return loadSampleBill(options.filenameHint);
   }
 
