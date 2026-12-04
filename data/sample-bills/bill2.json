@@ -1,0 +1,14 @@
+{
+  "supplier": "Sharma Wholesale",
+  "date": "2026-12-04",
+  "items": [
+    { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 83 },
+    { "name": "Sugar", "qty": 3, "unit": "kg", "unit_price": 42 },
+    { "name": "Mustard Oil", "qty": 15, "unit": "L", "unit_price": 151 },
+    { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 210 },
+    { "name": "Iodized Salt", "qty": 20, "unit": "kg", "unit_price": 20 },
+    { "name": "Parle-G Biscuits", "qty": 24, "unit": "pack", "unit_price": 9 },
+    { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 28 },
+    { "name": "Poha", "qty": 10, "unit": "kg", "unit_price": 48 }
+  ]
+}

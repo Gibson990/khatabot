@@ -1,0 +1,17 @@
+{
+  "supplier": "Sharma Wholesale",
+  "date": "2026-12-04",
+  "items": [
+    { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37 },
+    { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 83 },
+    { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 163 },
+    { "name": "Toor Dal", "qty": 20, "unit": "kg", "unit_price": 133 },
+    { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 210 },
+    { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },
+    { "name": "Parle-G Biscuits", "qty": 30, "unit": "pack", "unit_price": 9 },
+    { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 28 },
+    { "name": "Detergent Powder", "qty": 15, "unit": "kg", "unit_price": 68 },
+    { "name": "Refined Sunflower Oil", "qty": 15, "unit": "L", "unit_price": 128 },
+    { "name": "Turmeric Powder", "qty": 12, "unit": "pack", "unit_price": 42 }
+  ]
+}

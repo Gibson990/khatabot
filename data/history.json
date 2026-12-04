@@ -1,0 +1,156 @@
+[
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-10-18",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 36 },
+      { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 82 },
+      { "name": "Sugar", "qty": 25, "unit": "kg", "unit_price": 42 },
+      { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 15, "unit": "kg", "unit_price": 132 },
+      { "name": "Moong Dal", "qty": 10, "unit": "kg", "unit_price": 108 },
+      { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 210 },
+      { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 30, "unit": "pack", "unit_price": 9 },
+      { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 28 },
+      { "name": "Detergent Powder", "qty": 15, "unit": "kg", "unit_price": 68 },
+      { "name": "Refined Sunflower Oil", "qty": 15, "unit": "L", "unit_price": 128 },
+      { "name": "Poha", "qty": 10, "unit": "kg", "unit_price": 48 },
+      { "name": "Turmeric Powder", "qty": 12, "unit": "pack", "unit_price": 42 },
+      { "name": "Red Chilli Powder", "qty": 12, "unit": "pack", "unit_price": 56 },
+      { "name": "Instant Noodles", "qty": 24, "unit": "pack", "unit_price": 12 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-10-25",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 40, "unit": "kg", "unit_price": 36 },
+      { "name": "Basmati Rice", "qty": 30, "unit": "kg", "unit_price": 82 },
+      { "name": "Sugar", "qty": 30, "unit": "kg", "unit_price": 42 },
+      { "name": "Mustard Oil", "qty": 15, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 20, "unit": "kg", "unit_price": 132 },
+      { "name": "Chana Dal", "qty": 15, "unit": "kg", "unit_price": 76 },
+      { "name": "Tea Powder", "qty": 12, "unit": "pack", "unit_price": 210 },
+      { "name": "Iodized Salt", "qty": 20, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 24, "unit": "pack", "unit_price": 9 },
+      { "name": "Marie Gold Biscuits", "qty": 18, "unit": "pack", "unit_price": 26 },
+      { "name": "Bath Soap", "qty": 36, "unit": "piece", "unit_price": 28 },
+      { "name": "Dishwash Bar", "qty": 24, "unit": "piece", "unit_price": 16 },
+      { "name": "Refined Sunflower Oil", "qty": 20, "unit": "L", "unit_price": 128 },
+      { "name": "Ghee", "qty": 5, "unit": "L", "unit_price": 540 },
+      { "name": "Besan", "qty": 10, "unit": "kg", "unit_price": 78 },
+      { "name": "Toothpaste", "qty": 12, "unit": "piece", "unit_price": 52 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-11-01",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37 },
+      { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 83 },
+      { "name": "Sugar", "qty": 25, "unit": "kg", "unit_price": 43 },
+      { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 15, "unit": "kg", "unit_price": 134 },
+      { "name": "Moong Dal", "qty": 12, "unit": "kg", "unit_price": 108 },
+      { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 212 },
+      { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 30, "unit": "pack", "unit_price": 9 },
+      { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 28 },
+      { "name": "Detergent Powder", "qty": 20, "unit": "kg", "unit_price": 68 },
+      { "name": "Sooji (Rava)", "qty": 10, "unit": "kg", "unit_price": 44 },
+      { "name": "Turmeric Powder", "qty": 10, "unit": "pack", "unit_price": 42 },
+      { "name": "Coriander Powder", "qty": 10, "unit": "pack", "unit_price": 38 },
+      { "name": "Jeera (Cumin)", "qty": 4, "unit": "kg", "unit_price": 320 },
+      { "name": "Instant Noodles", "qty": 36, "unit": "pack", "unit_price": 12 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-11-08",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 45, "unit": "kg", "unit_price": 37 },
+      { "name": "Basmati Rice", "qty": 30, "unit": "kg", "unit_price": 82 },
+      { "name": "Sugar", "qty": 25, "unit": "kg", "unit_price": 42 },
+      { "name": "Mustard Oil", "qty": 15, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 20, "unit": "kg", "unit_price": 132 },
+      { "name": "Chana Dal", "qty": 10, "unit": "kg", "unit_price": 76 },
+      { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 210 },
+      { "name": "Iodized Salt", "qty": 20, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 24, "unit": "pack", "unit_price": 9 },
+      { "name": "Marie Gold Biscuits", "qty": 15, "unit": "pack", "unit_price": 26 },
+      { "name": "Bath Soap", "qty": 30, "unit": "piece", "unit_price": 28 },
+      { "name": "Detergent Powder", "qty": 15, "unit": "kg", "unit_price": 69 },
+      { "name": "Dishwash Bar", "qty": 20, "unit": "piece", "unit_price": 16 },
+      { "name": "Refined Sunflower Oil", "qty": 15, "unit": "L", "unit_price": 128 },
+      { "name": "Poha", "qty": 15, "unit": "kg", "unit_price": 48 },
+      { "name": "Red Chilli Powder", "qty": 15, "unit": "pack", "unit_price": 56 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-11-15",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37 },
+      { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 84 },
+      { "name": "Sugar", "qty": 30, "unit": "kg", "unit_price": 43 },
+      { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 15, "unit": "kg", "unit_price": 133 },
+      { "name": "Moong Dal", "qty": 10, "unit": "kg", "unit_price": 109 },
+      { "name": "Tea Powder", "qty": 12, "unit": "pack", "unit_price": 210 },
+      { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 30, "unit": "pack", "unit_price": 9 },
+      { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 29 },
+      { "name": "Refined Sunflower Oil", "qty": 15, "unit": "L", "unit_price": 129 },
+      { "name": "Ghee", "qty": 6, "unit": "L", "unit_price": 545 },
+      { "name": "Besan", "qty": 12, "unit": "kg", "unit_price": 78 },
+      { "name": "Turmeric Powder", "qty": 15, "unit": "pack", "unit_price": 42 },
+      { "name": "Coriander Powder", "qty": 12, "unit": "pack", "unit_price": 38 },
+      { "name": "Toothpaste", "qty": 18, "unit": "piece", "unit_price": 52 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-11-22",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 40, "unit": "kg", "unit_price": 37 },
+      { "name": "Basmati Rice", "qty": 25, "unit": "kg", "unit_price": 83 },
+      { "name": "Mustard Oil", "qty": 15, "unit": "L", "unit_price": 140 },
+      { "name": "Toor Dal", "qty": 18, "unit": "kg", "unit_price": 132 },
+      { "name": "Chana Dal", "qty": 12, "unit": "kg", "unit_price": 77 },
+      { "name": "Tea Powder", "qty": 10, "unit": "pack", "unit_price": 212 },
+      { "name": "Iodized Salt", "qty": 20, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 24, "unit": "pack", "unit_price": 9 },
+      { "name": "Marie Gold Biscuits", "qty": 20, "unit": "pack", "unit_price": 26 },
+      { "name": "Bath Soap", "qty": 30, "unit": "piece", "unit_price": 28 },
+      { "name": "Detergent Powder", "qty": 15, "unit": "kg", "unit_price": 68 },
+      { "name": "Dishwash Bar", "qty": 24, "unit": "piece", "unit_price": 16 },
+      { "name": "Poha", "qty": 12, "unit": "kg", "unit_price": 48 },
+      { "name": "Sooji (Rava)", "qty": 10, "unit": "kg", "unit_price": 44 },
+      { "name": "Red Chilli Powder", "qty": 12, "unit": "pack", "unit_price": 56 },
+      { "name": "Instant Noodles", "qty": 24, "unit": "pack", "unit_price": 12 }
+    ]
+  },
+  {
+    "supplier": "Sharma Wholesale",
+    "date": "2026-11-29",
+    "items": [
+      { "name": "Atta (Whole Wheat)", "qty": 50, "unit": "kg", "unit_price": 37 },
+      { "name": "Basmati Rice", "qty": 30, "unit": "kg", "unit_price": 83 },
+      { "name": "Sugar", "qty": 25, "unit": "kg", "unit_price": 42 },
+      { "name": "Mustard Oil", "qty": 20, "unit": "L", "unit_price": 151 },
+      { "name": "Toor Dal", "qty": 20, "unit": "kg", "unit_price": 133 },
+      { "name": "Moong Dal", "qty": 10, "unit": "kg", "unit_price": 108 },
+      { "name": "Tea Powder", "qty": 12, "unit": "pack", "unit_price": 210 },
+      { "name": "Iodized Salt", "qty": 25, "unit": "kg", "unit_price": 20 },
+      { "name": "Parle-G Biscuits", "qty": 30, "unit": "pack", "unit_price": 9 },
+      { "name": "Bath Soap", "qty": 24, "unit": "piece", "unit_price": 28 },
+      { "name": "Detergent Powder", "qty": 20, "unit": "kg", "unit_price": 68 },
+      { "name": "Refined Sunflower Oil", "qty": 15, "unit": "L", "unit_price": 128 },
+      { "name": "Besan", "qty": 10, "unit": "kg", "unit_price": 78 },
+      { "name": "Turmeric Powder", "qty": 12, "unit": "pack", "unit_price": 42 },
+      { "name": "Jeera (Cumin)", "qty": 5, "unit": "kg", "unit_price": 325 },
+      { "name": "Toothpaste", "qty": 15, "unit": "piece", "unit_price": 52 }
+    ]
+  }
+]
