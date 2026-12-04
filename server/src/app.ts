@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
 import rateLimit from "express-rate-limit";
@@ -13,6 +16,10 @@ import {
 import { loadHistory } from "./history.js";
 import { buildReorder, compareToHistory } from "./logic/index.js";
 import { BillSchema, ReorderItemSchema } from "./schemas.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const webDistDir = path.resolve(__dirname, "../../web/dist");
+const webIndexHtml = path.join(webDistDir, "index.html");
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set([
@@ -87,20 +94,38 @@ export function createApp(deps: AppDependencies = {}) {
   const dailyCounter = { date: todayKey(), count: 0 };
 
   const app = express();
+  app.set("trust proxy", 1);
+
   const allowedOrigins = process.env.WEB_ORIGIN
     ? process.env.WEB_ORIGIN.split(",").map((o) => o.trim())
     : ["http://localhost:5173", "http://127.0.0.1:5173"];
 
-  app.use(helmet());
   app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true);
-          return;
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          imgSrc: ["'self'", "data:", "blob:"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"]
         }
-        callback(new AiError("AI_ERROR", "Origin not allowed by CORS", 403));
       }
+    })
+  );
+
+  app.use(
+    cors((req, callback) => {
+      const origin = req.header("Origin");
+      const host = req.header("Host");
+      const isSameOrigin =
+        Boolean(origin && host) &&
+        (origin === `http://${host}` || origin === `https://${host}`);
+
+      if (!origin || isSameOrigin || allowedOrigins.includes(origin)) {
+        callback(null, { origin: true });
+        return;
+      }
+      callback(new AiError("AI_ERROR", "Origin not allowed by CORS", 403));
     })
   );
   app.use(express.json({ limit: "1mb" }));
@@ -245,6 +270,17 @@ export function createApp(deps: AppDependencies = {}) {
       code: "NOT_FOUND"
     });
   });
+
+  if (existsSync(webIndexHtml)) {
+    app.use(express.static(webDistDir));
+    app.get("*", (req, res, next) => {
+      if (req.path.startsWith("/api")) {
+        next();
+        return;
+      }
+      res.sendFile(webIndexHtml);
+    });
+  }
 
   const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     if (err instanceof multer.MulterError) {

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,green \"npm run dev --workspace=server\" \"npm run dev --workspace=web\"",
     "build": "npm run build --workspace=server && npm run build --workspace=web",
+    "start": "npm start --workspace=server",
     "test": "npm test --workspace=server"
   },
   "devDependencies": {

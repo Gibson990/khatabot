@@ -12,11 +12,11 @@ export interface GenAiClient {
   generateContent(params: GenAiGenerateParams): Promise<{ text?: string }>;
 }
 
-/** Returns true when demo mode is active or no API key is configured. */
+/** Returns true unless DEMO_MODE is explicitly "0" and a GEMINI_API_KEY is present. */
 export function isDemoMode(): boolean {
   const flag = process.env.DEMO_MODE?.trim();
   const key = process.env.GEMINI_API_KEY?.trim();
-  return flag === "1" || !key;
+  return flag !== "0" || !key;
 }
 
 /** Returns the configured Gemini model ID, defaulting to Gemini 3.5 Flash-Lite. */

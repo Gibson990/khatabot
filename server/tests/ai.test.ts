@@ -3,6 +3,7 @@ import {
   AiError,
   draftReorder,
   extractBill,
+  isDemoMode,
   type GenAiClient
 } from "../src/ai/index.js";
 
@@ -155,5 +156,18 @@ describe("AI extraction and drafting", () => {
       code: "RATE_LIMITED",
       message: "Live reading is busy, try the demo bill"
     });
+  });
+
+  it("defaults to demo mode unless DEMO_MODE=0 and GEMINI_API_KEY is present", () => {
+    expect(isDemoMode()).toBe(true);
+
+    process.env.GEMINI_API_KEY = "dummy-test-key";
+    expect(isDemoMode()).toBe(true);
+
+    process.env.DEMO_MODE = "0";
+    expect(isDemoMode()).toBe(false);
+
+    delete process.env.GEMINI_API_KEY;
+    expect(isDemoMode()).toBe(true);
   });
 });
