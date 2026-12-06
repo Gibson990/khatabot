@@ -6,9 +6,17 @@ A kirana bill-to-reorder assistant that reads supplier bills, flags price hikes 
 
 Small kirana shops often reorder stock from memory and quick phone calls. Paper supplier bills pile up unchecked, gradual wholesale price hikes go unnoticed, and common staples are forgotten until shelves run dry.
 
-## Demo Video
+## Demo Video and Pitch Deck
 
-`VIDEO_URL` *(placeholder — link to be added)*
+- **Demo video (YouTube):** https://youtu.be/_oMLZZGSqGg
+  The video shows live Gemini mode with real bill photos. It trims the Gemini wait time; all results shown are real.
+- **Pitch deck (7 slides, PDF):** https://drive.google.com/file/d/197OTQkjjy989gS5sEVd6s_FZG9olvStG/view?usp=sharing
+
+## AI Tools Used
+
+- **Coding assistant:** Built with Antigravity (Gemini), guided by the [AGENTS.md](AGENTS.md) rule file in this repo.
+- **Runtime AI:** Google Gemini API (`gemini-3.5-flash-lite`) via `@google/genai`, used for bill reading and Hinglish draft messages.
+- **Not AI:** Matching, price-hike and missing-item flags, and reorder quantities are plain TypeScript, not the model.
 
 ## How It Works
 
@@ -91,6 +99,10 @@ npm test
 ```
 
 Runs **50 tests across 7 Vitest suites** (business logic, data validation, catalog matching & unit guards, WhatsApp `BotMessage` payload limits, mocked AI extraction/drafting, API routes, and UI helper checks).
+
+### Live test (4 Dec 2026)
+
+Live mode was tested on 4 Dec 2026 with real Gemini reads: 3 sample bill images were read item for item, a blurry photo marked its unreadable rows instead of guessing, and a non-bill photo was rejected. Details are in the demo video and the deck.
 
 ## Tech Stack
 
